@@ -90,8 +90,9 @@ def test_the_newest_basket_wins_and_mail_is_left_unread():
     )
     assert [i.name for i in order.items] == ["חומוס"]
     assert order.email_message_id == "<b@x>"
-    # The edit email has no order number; the original confirmation gives it back.
-    assert order.order_number == "8509581"
+    # An edit never carries the number, and the numbered email before it closed an earlier
+    # order: borrowing its number would label this basket with the wrong one.
+    assert order.order_number is None
     assert fake.readonly is True
     fetches = [args[1] for cmd, args in fake.commands if cmd == "FETCH"]
     assert fetches and all("PEEK" in what for what in fetches)

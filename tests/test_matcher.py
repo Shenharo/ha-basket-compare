@@ -101,3 +101,17 @@ def test_a_brand_named_in_our_name_is_the_same_brand():
 
 def test_unbranded_produce_is_not_another_brand():
     assert best_match(item("בננה"), [product("בננה", "ללא מיתוג", sku="623")])[2] == MATCHED
+
+
+def test_a_fat_percentage_the_catalogue_leaves_out_is_not_a_doubt():
+    napoleon = item("נפוליאון גבינת שמנת בטעם טבעי 25%", "תנובה")
+    assert best_match(napoleon, [product("נפוליאון גבינת שמנת בטעם טבעי", "נפוליאון")])[2] == MATCHED
+
+
+def test_a_different_fat_percentage_is_still_another_product():
+    milk = item("חלב טרי בקרטון 1%", "תנובה")
+    found, _, _ = best_match(
+        milk,
+        [product("חלב טרי 3% שומן", "חלב תנובה", sku="3"), product("חלב טרי 1% שומן", "חלב תנובה", sku="1")],
+    )
+    assert found is not None and found.sku == "1"

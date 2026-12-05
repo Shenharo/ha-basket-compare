@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.2.0]
+
+- Every line on the card now links to both shops: the Yochananof product's own page, and a search
+  of Hatzi Hinam's shop for the line's name. If the Hatzi Hinam link lands on the wrong page, set
+  the card's `hazi_hinam_search_url` option to the address its search shows.
+- Fewer correct matches are marked for checking: a fat percentage that Yochananof leaves out of the
+  name ("נפוליאון 25%") no longer counts as a missing size, and Yochananof's "מחיר בפיקוח ממשלתי"
+  suffix no longer drags milk below the line. 3% and 1% milk are still told apart.
+- The order number is no longer borrowed from older email. It was wrong: the shop only sends the
+  number in its final confirmation, about a day before delivery, so until then it stays empty
+  rather than showing the previous order's.
+
 ## [v0.1.1]
 
 Fixes from the first real basket:

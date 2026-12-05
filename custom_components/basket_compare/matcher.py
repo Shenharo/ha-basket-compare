@@ -53,6 +53,9 @@ def normalize(text: str | None) -> list[str]:
     if not text:
         return []
     folded = re.sub(r"[\"'׳״`]", "", text.lower())
+    # Yochananof appends this to every price-controlled product; it names no product, and
+    # three extra words are enough to sink a short name like "חלב טרי 1%" below the line.
+    folded = re.sub(r"מחיר\s+בפיקוח(\s+ממשלתי)?", " ", folded)
     return [t for t in _TOKEN_RE.findall(folded) if t not in _NOISE]
 
 
@@ -70,6 +73,16 @@ def _sizes(tokens: list[str]) -> set[str]:
             number = number.rstrip("0").rstrip(".") if "." in number else number
             sizes.add(number + ("%" if tok.endswith("%") else unit))
     return sizes
+
+
+def _pack_sizes(tokens: list[str]) -> set[str]:
+    """The sizes that say how much is in the pack, leaving out fat and alcohol percentages.
+
+    A percentage tells two products apart when both say one (3% milk is not 1% milk), but
+    a catalogue name that leaves it out is not hiding a different pack: Yochananof writes
+    "נפוליאון גבינת שמנת" for the 25% one, and there is only one.
+    """
+    return {s for s in _sizes(tokens) if not s.endswith("%")}
 
 
 def search_queries(item: OrderItem) -> list[str]:
@@ -109,7 +122,7 @@ def score(item: OrderItem, product: Product) -> float:
     product_sizes = _sizes(normalize(product.name))
     if item_sizes and product_sizes and not item_sizes & product_sizes:
         result *= 0.5
-    elif item_sizes and not product_sizes:
+    elif _pack_sizes(item_tokens) and not product_sizes:
         result *= 0.85
 
     return min(result, 1.0)
@@ -122,12 +135,13 @@ _GENERIC_BRAND = {"ללא", "מיתוג"}
 def doubtful(item: OrderItem, product: Product) -> bool:
     """Reasons a good-reading match may still be another product.
 
-    The name says a size the candidate does not ("50 שקיקים" against a box that may hold
-    25), or the candidate is plainly another brand: its brand appears nowhere in our name
-    or manufacturer. Both read well and price differently, which is the costly mistake.
+    The name says a pack size the candidate does not ("50 שקיקים" against a box that may
+    hold 25; a fat percentage does not count), or the candidate is plainly another brand:
+    its brand appears nowhere in our name or manufacturer. Both read well and price
+    differently, which is the costly mistake.
     """
     item_tokens = normalize(item.name)
-    if _sizes(item_tokens) and not _sizes(normalize(product.name)):
+    if _pack_sizes(item_tokens) and not _pack_sizes(normalize(product.name)):
         return True
     brand = _words(normalize(product.brand)) - _GENERIC_BRAND
     ours = _words(item_tokens) | _words(normalize(item.manufacturer))

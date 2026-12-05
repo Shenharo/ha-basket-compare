@@ -51,6 +51,22 @@ function qty(row) {
   return `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0+$/, "")} ${row.unit || ""}`.trim();
 }
 
+// Hatzi Hinam's order email names each product but links none, so the line opens the
+// shop's search for its name; the format is a card option so it can be fixed without a
+// release if the shop changes it.
+const HAZI_HINAM_SEARCH = "https://shop.hazi-hinam.co.il/search?q={query}";
+
+function safeUrl(url) {
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+}
+
+function storeLink(label, url) {
+  const href = safeUrl(url);
+  if (!href) return `<span class="store">${label}</span>`;
+  return `<a class="store link" href="${esc(href)}" target="_blank" rel="noopener noreferrer"
+    title="פתיחה באתר ${label}">${label} ↗</a>`;
+}
+
 function shortDate(iso) {
   if (!iso) return "";
   const [y, m, d] = iso.split("-");
@@ -74,6 +90,7 @@ class BasketCompareCard extends HTMLElement {
       entity: config?.entity || null,
       title: config?.title ?? "חצי חינם מול יוחננוף",
       show_unmatched: config?.show_unmatched ?? true,
+      hazi_hinam_search_url: config?.hazi_hinam_search_url || HAZI_HINAM_SEARCH,
     };
     this._lastState = null;
     this._render();
@@ -99,6 +116,7 @@ class BasketCompareCard extends HTMLElement {
         { name: "entity", selector: { entity: { domain: "sensor", integration: "basket_compare" } } },
         { name: "title", selector: { text: {} } },
         { name: "show_unmatched", selector: { boolean: {} } },
+        { name: "hazi_hinam_search_url", selector: { text: { type: "url" } } },
       ],
     };
   }
@@ -304,11 +322,17 @@ class BasketCompareCard extends HTMLElement {
           ${matchNote}
         </div>
         <div class="prices">
-          <span class="store">חצי חינם</span><span class="val">${hh}</span>
-          <span class="store">יוחננוף</span><span class="val">${yo}</span>
+          ${storeLink("חצי חינם", this._haziHinamUrl(r))}<span class="val">${hh}</span>
+          ${storeLink("יוחננוף", p?.url)}<span class="val">${yo}</span>
         </div>
         ${diff}
       </div>`;
+  }
+
+  _haziHinamUrl(r) {
+    // כשל"פ and the like are on Hatzi Hinam's labels but make its own search miss.
+    const query = String(r.name || "").replace(/כשל"?פ/g, "").trim();
+    return query ? this._config.hazi_hinam_search_url.replace("{query}", encodeURIComponent(query)) : null;
   }
 
   _footer(attrs) {
@@ -357,6 +381,8 @@ const STYLE = `
   .match.uncertain { color: var(--warning-color, #ed6c02); }
   .match.manual { color: var(--secondary-text-color); }
   .prices { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; font-size: .9em; }
+  a.store.link { color: var(--primary-color); text-decoration: none; }
+  a.store.link:hover { text-decoration: underline; }
   .prices .val { text-align: left; white-space: nowrap; }
   s { color: var(--secondary-text-color); font-size: .85em; }
   .badge { background: var(--error-color, #c62828); color: #fff; border-radius: 6px; padding: 0 5px; font-size: .75em; }

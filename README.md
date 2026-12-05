@@ -40,7 +40,7 @@ The delivery address and phone numbers in the email are not copied into Home Ass
 
 | Attribute | Meaning |
 |---|---|
-| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `price`, `regular_price`, `on_sale`, `image_url`), `yochananof_price` (the same quantity at Yochananof), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
+| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `brand`, `price`, `regular_price`, `on_sale`, `weighed`, `in_stock`, `image_url`, `url` — its page in Yochananof's shop, or null if the catalogue did not say), `yochananof_price` (the same quantity at Yochananof), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
 | `hazi_hinam_compared_total`, `yochananof_compared_total` | The counted lines, at each shop. |
 | `split_saving`, `split_threshold`, `split_recommended` | The saving, the threshold set in the options, and whether the saving reaches it. |
 | `items_count`, `compared_count`, `uncertain_count`, `unmatched_count` | How much of the basket was compared. |
@@ -69,9 +69,15 @@ type: custom:basket-compare-card
 | `entity` | found automatically | The `saving_by_splitting` sensor, if you have more than one mailbox set up. |
 | `title` | `חצי חינם מול יוחננוף` | The heading. |
 | `show_unmatched` | `true` | Whether lines with no Yochananof product are listed. |
+| `hazi_hinam_search_url` | `https://shop.hazi-hinam.co.il/search?q={query}` | Where a line's Hatzi Hinam link goes; `{query}` becomes the product's name. |
 
 Filters: everything, cheaper at Yochananof, on sale at Yochananof, and "to check" (doubtful or
 missing matches). The send button is disabled until the Yochananof integration is installed.
+
+On every line, the shop names are links: **יוחננוף ↗** opens the matched product's page, and
+**חצי חינם ↗** opens a search of Hatzi Hinam's shop for the line's name, since the order email links
+no products. If that search stops working, set `hazi_hinam_search_url` to the address the shop's
+own search shows, with `{query}` where the search words go.
 
 ## Installation
 
@@ -98,8 +104,9 @@ missing matches). The send button is disabled until the Yochananof integration i
 - **Matching is by name.** The email has no barcodes, only the product's name and manufacturer as
   Hatzi Hinam writes them. Each line is searched in Yochananof's catalogue and the best candidate is
   graded: *matched*, *uncertain* (shown in orange on the card, under "to check") or *not found*.
-  Sizes must agree, so a 350 g jar is never taken for the 750 g one. A match is only *uncertain*
-  when our name gives a size the candidate does not, when the candidate is another brand, or when
+  Sizes must agree, so a 350 g jar is never taken for the 750 g one, nor 3% milk for 1%. A match is
+  only *uncertain* when our name gives a pack size the candidate does not (a fat percentage the
+  catalogue leaves out does not count), when the candidate is another brand, or when
   its price is more than 2.5 times ours either way (almost always another pack size).
 - **Uncertain matches do not count.** They are listed with Yochananof's price, but stay out of the
   totals, the saving and the split recommendation, and are never sent to the Yochananof list.
@@ -111,6 +118,9 @@ missing matches). The send button is disabled until the Yochananof integration i
   Yochananof by the kilogram; dividing one by the other would invent a saving. Yochananof's own
   unit label is not trusted for this: it says "יח'" on produce priced per kilo, so produce is
   recognised by its short shop code (packaged goods have a barcode) or "במשקל" in the name.
+- **The order number arrives last.** The first confirmation and every edit leave it out; the shop
+  sends it in a final confirmation about a day before delivery, once the order can no longer
+  change. Until then `order_number` is empty.
 - **Yochananof's API rejects some networks.** It is the same public catalogue search that
   yochananof_ha uses, and works from a home connection; it refuses cloud servers. If it does not
   answer, the card says so and still shows the order.
