@@ -51,21 +51,34 @@ function qty(row) {
   return `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0+$/, "")} ${row.unit || ""}`.trim();
 }
 
-// Hatzi Hinam's order email names each product but links none, and its shop sits behind a
-// Cloudflare challenge that keeps its own search address out of reach from here, so the
-// line searches for its name on the shop's site. A card option, so a better address can
-// be set without a release.
-const HAZI_HINAM_SEARCH = "https://www.google.com/search?q=site%3Ashop.hazi-hinam.co.il+{query}";
+// Hatzi Hinam's order email names each product but links none. Its search takes the words
+// in the path and, given a barcode, answers with that one product; a product page itself
+// needs the shop's own category number, which nothing here knows. A card option, so the
+// address can follow the shop without a release.
+const HAZI_HINAM_SEARCH = "https://shop.hazi-hinam.co.il/searchResults/{query}";
+
+// Yochananof has no address for a product: it opens one as a popup, and neither the popup
+// nor its search box survives a fresh load. So the link opens the search and the barcode
+// is put on the clipboard, one paste away from the product.
+const YOCHANANOF_SEARCH = "https://yochananof.co.il/search";
 
 function safeUrl(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
 }
 
-function storeLink(label, url) {
+function storeLink(label, url, copy) {
   const href = safeUrl(url);
   if (!href) return `<span class="store">${label}</span>`;
+  const title = copy ? `הברקוד ${copy} יועתק, להדבקה בחיפוש של ${label}` : `פתיחה באתר ${label}`;
   return `<a class="store link" href="${esc(href)}" target="_blank" rel="noopener noreferrer"
-    title="פתיחה באתר ${label}">${label} ↗</a>`;
+    ${copy ? `data-copy="${esc(copy)}"` : ""} title="${esc(title)}">${label} ↗</a>`;
+}
+
+// A shop's barcode, not its short code for produce, and only for a match we trust: an
+// uncertain one is likely another pack, and its barcode would open the wrong product.
+function barcode(r) {
+  const sku = r.yochananof?.sku;
+  return sku && /^\d{8,}$/.test(sku) && (r.match === "matched" || r.match === "manual") ? sku : null;
 }
 
 function shortDate(iso) {
@@ -231,6 +244,22 @@ class BasketCompareCard extends HTMLElement {
         this._render();
       })
     );
+    root.querySelectorAll("a[data-copy]").forEach((el) =>
+      el.addEventListener("click", () => {
+        // The link still opens; the copy rides along. Clipboard needs https, which a
+        // dashboard served over plain http does not have, so say so rather than fail quietly.
+        const code = el.dataset.copy;
+        const copied = navigator.clipboard?.writeText(code);
+        Promise.resolve(copied)
+          .then(() => {
+            this._message = copied ? `הברקוד ${code} הועתק: הדבק אותו בחיפוש של יוחננוף` : `הברקוד: ${code}`;
+          })
+          .catch(() => {
+            this._message = `הברקוד: ${code}`;
+          })
+          .finally(() => this._render());
+      })
+    );
     root.querySelector("#send")?.addEventListener("click", () => this._send());
     root.querySelector("#refresh")?.addEventListener("click", () => this._refresh());
   }
@@ -324,7 +353,7 @@ class BasketCompareCard extends HTMLElement {
         </div>
         <div class="prices">
           ${storeLink("חצי חינם", this._haziHinamUrl(r))}<span class="val">${hh}</span>
-          ${storeLink("יוחננוף", p?.url)}<span class="val">${yo}</span>
+          ${storeLink("יוחננוף", p ? YOCHANANOF_SEARCH : null, p?.sku)}<span class="val">${yo}</span>
         </div>
         ${diff}
       </div>`;
@@ -332,7 +361,7 @@ class BasketCompareCard extends HTMLElement {
 
   _haziHinamUrl(r) {
     // כשל"פ and the like are on Hatzi Hinam's labels but make its own search miss.
-    const query = String(r.name || "").replace(/כשל"?פ/g, "").trim();
+    const query = barcode(r) || String(r.name || "").replace(/כשל"?פ/g, "").trim();
     return query ? this._config.hazi_hinam_search_url.replace("{query}", encodeURIComponent(query)) : null;
   }
 

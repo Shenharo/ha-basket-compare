@@ -1,4 +1,4 @@
-"""Yochananof's catalogue: prices, and the link to each product."""
+"""Yochananof's catalogue search."""
 
 import asyncio
 
@@ -33,8 +33,7 @@ class FakeSession:
         return FakeResponse()
 
 
-def test_a_product_links_to_its_popup_in_the_shop():
+def test_a_search_result_reads_price_and_barcode():
     [found] = asyncio.run(YochananofCatalog(FakeSession()).search("קבנוס"))
     assert found.price == 14.9 and found.on_sale
-    assert found.url == "https://yochananof.co.il/?openPopups=search-product-7290000319803"
-    assert found.to_dict()["url"] == found.url
+    assert found.sku == "7290000319803"

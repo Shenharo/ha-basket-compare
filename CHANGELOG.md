@@ -2,9 +2,10 @@
 
 ## [v0.2.0]
 
-- Every line on the card now links to both shops: the product in Yochananof's shop, and a search
-  of Hatzi Hinam's site for the line's name (the order email links no products). The card's
-  `hazi_hinam_search_url` option changes where that search goes.
+- Every line on the card now links to both shops. Hatzi Hinam opens its search for the product,
+  by barcode when the match is trusted, so the product is the one result. Yochananof has no address
+  for a product, so its link opens the shop's search and copies the barcode to paste in (the
+  dashboard has to be on https for the copy; otherwise the card shows the barcode).
 - Fewer correct matches are marked for checking: a fat percentage that Yochananof leaves out of the
   name ("נפוליאון 25%") no longer marks an otherwise good match for checking, and Yochananof's "מחיר בפיקוח ממשלתי"
   suffix no longer drags milk below the line. 3% and 1% milk are still told apart.

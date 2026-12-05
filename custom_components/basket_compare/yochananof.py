@@ -17,7 +17,6 @@ import aiohttp
 from .order_parser import is_weighed
 
 GRAPHQL_URL = "https://api.yochananof.co.il/graphql"
-SHOP_URL = "https://yochananof.co.il/"
 
 _PRODUCT_FIELDS = """
 name
@@ -67,15 +66,6 @@ class Product:
     in_stock: bool
 
     @property
-    def url(self) -> str:
-        """The product in Yochananof's shop.
-
-        The shop opens a product as a popup over its home page, addressed by SKU; the
-        catalogue's url_key pages answer 404.
-        """
-        return f"{SHOP_URL}?openPopups=search-product-{self.sku}"
-
-    @property
     def weighed(self) -> bool:
         """Whether the price is per kilogram.
 
@@ -90,7 +80,7 @@ class Product:
         return self.price is not None and self.regular_price is not None and self.price < self.regular_price
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "on_sale": self.on_sale, "weighed": self.weighed, "url": self.url}
+        return {**asdict(self), "on_sale": self.on_sale, "weighed": self.weighed}
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Product | None:
