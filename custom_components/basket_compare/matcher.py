@@ -59,8 +59,16 @@ def normalize(text: str | None) -> list[str]:
     return [t for t in _TOKEN_RE.findall(folded) if t not in _NOISE]
 
 
+def _fold(word: str) -> str:
+    # The conjunction ו is written onto the next word, and one shop writes "ולואיזה" where
+    # the other writes "לואיזה": left alone, that one letter outweighed a matching pack size
+    # and picked the 25-bag tea over the 50. Folded on both sides, so names that really
+    # start with ו (ויסוצקי) still meet themselves.
+    return word[1:] if word.startswith("ו") and len(word) > 3 else word
+
+
 def _words(tokens: Iterable[str]) -> set[str]:
-    return {t for t in tokens if not t[0].isdigit() and t not in _UNIT_ALIASES}
+    return {_fold(t) for t in tokens if not t[0].isdigit() and t not in _UNIT_ALIASES}
 
 
 def _sizes(tokens: list[str]) -> set[str]:

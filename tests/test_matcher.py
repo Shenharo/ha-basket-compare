@@ -120,3 +120,16 @@ def test_a_different_fat_percentage_is_still_another_product():
 def test_a_percentage_missing_still_weighs_against_a_weak_candidate():
     diet = item('יופלה יוגורט דיאט אננס 0% שומן כשל"פ', "יופלה Yoplait")
     assert best_match(diet, [product("משקה יוגורט GO בטעם מנגו אננס", "יופלה")])[2] != MATCHED
+
+
+def test_a_word_with_vav_in_front_is_the_same_word():
+    tea = item("תה ירוק לימונית ולואיזה 50 שקיקים", "ויסוצקי ירוק")
+    found, _, status = best_match(
+        tea,
+        [
+            product("תה ירוק לימונית ולואיזה", "ויסוצקי", sku="25"),
+            product("תה ירוק לימונית לואיזה 50", "ויסוצקי", sku="50"),
+        ],
+    )
+    assert found is not None and found.sku == "50"
+    assert status == MATCHED

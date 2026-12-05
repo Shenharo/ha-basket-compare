@@ -3,12 +3,13 @@
 ## [v0.2.0]
 
 - Every line on the card now links to both shops. Hatzi Hinam opens its search for the product,
-  by barcode when the match is trusted, so the product is the one result. Yochananof has no address
-  for a product, so its link opens the shop's search and copies the barcode to paste in (the
-  dashboard has to be on https for the copy; otherwise the card shows the barcode).
+  by barcode when the match is trusted, so the product is the one result. Yochananof opens the
+  matched product in its shop.
 - Fewer correct matches are marked for checking: a fat percentage that Yochananof leaves out of the
   name ("נפוליאון 25%") no longer marks an otherwise good match for checking, and Yochananof's "מחיר בפיקוח ממשלתי"
-  suffix no longer drags milk below the line. 3% and 1% milk are still told apart.
+  suffix no longer drags milk below the line, and a name written with ו in front ("ולואיזה") now
+  meets the same word without it, which had picked the 25-bag tea over the 50-bag one ordered.
+  3% and 1% milk are still told apart.
 - The order number is no longer borrowed from older email. It was wrong: the shop only sends the
   number in its final confirmation, about a day before delivery, so until then it stays empty
   rather than showing the previous order's.

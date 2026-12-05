@@ -76,9 +76,9 @@ missing matches). The send button is disabled until the Yochananof integration i
 
 On every line, the shop names are links. **חצי חינם ↗** opens Hatzi Hinam's search for the
 product: by barcode when the Yochananof match is trusted (the search then shows that one product),
-by name otherwise. **יוחננוף ↗** opens Yochananof's search and copies the barcode, to paste into it:
-Yochananof shows a product only as a popup that has no address of its own, so no link can open it
-directly. Copying needs the dashboard on https; on plain http the card shows the barcode instead.
+by name otherwise. **יוחננוף ↗** opens the matched product's popup in Yochananof's shop, over a search
+for its barcode. That address leans on how the shop's page is built; if it stops opening the popup,
+the link still lands on a list with the product in it.
 
 ## Installation
 
