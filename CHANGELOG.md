@@ -2,9 +2,9 @@
 
 ## [v0.2.0]
 
-- Every line on the card now links to both shops: the Yochananof product's own page, and a search
-  of Hatzi Hinam's shop for the line's name. If the Hatzi Hinam link lands on the wrong page, set
-  the card's `hazi_hinam_search_url` option to the address its search shows.
+- Every line on the card now links to both shops: the product in Yochananof's shop, and a search
+  of Hatzi Hinam's site for the line's name (the order email links no products). The card's
+  `hazi_hinam_search_url` option changes where that search goes.
 - Fewer correct matches are marked for checking: a fat percentage that Yochananof leaves out of the
   name ("נפוליאון 25%") no longer marks an otherwise good match for checking, and Yochananof's "מחיר בפיקוח ממשלתי"
   suffix no longer drags milk below the line. 3% and 1% milk are still told apart.

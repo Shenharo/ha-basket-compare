@@ -51,10 +51,11 @@ function qty(row) {
   return `${Number.isInteger(n) ? n : n.toFixed(2).replace(/0+$/, "")} ${row.unit || ""}`.trim();
 }
 
-// Hatzi Hinam's order email names each product but links none, so the line opens the
-// shop's search for its name; the format is a card option so it can be fixed without a
-// release if the shop changes it.
-const HAZI_HINAM_SEARCH = "https://shop.hazi-hinam.co.il/search?q={query}";
+// Hatzi Hinam's order email names each product but links none, and its shop sits behind a
+// Cloudflare challenge that keeps its own search address out of reach from here, so the
+// line searches for its name on the shop's site. A card option, so a better address can
+// be set without a release.
+const HAZI_HINAM_SEARCH = "https://www.google.com/search?q=site%3Ashop.hazi-hinam.co.il+{query}";
 
 function safeUrl(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;

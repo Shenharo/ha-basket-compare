@@ -34,24 +34,17 @@ price_range {
 }
 """
 
-# Where the product's page is. Asked for separately so that a shop which stops answering
-# them costs the links, not the prices.
-_LINK_FIELDS = """
-url_key
-url_suffix
-"""
-
-_QUERY_SEARCH = """
+_QUERY_SEARCH = f"""
 query ProductSearchWithoutFilters($search: String!) {{
   productSearchWithoutFilters(search: $search) {{
-    products {{ {fields} }}
+    products {{ {_PRODUCT_FIELDS} }}
   }}
 }}
 """
 
-_QUERY_PRODUCT = """
+_QUERY_PRODUCT = f"""
 query ProductItem($sku: String!) {{
-  product(sku: $sku) {{ {fields} }}
+  product(sku: $sku) {{ {_PRODUCT_FIELDS} }}
 }}
 """
 
@@ -72,13 +65,15 @@ class Product:
     regular_price: float | None
     image_url: str | None
     in_stock: bool
-    url_key: str | None = None
-    url_suffix: str | None = None
 
     @property
-    def url(self) -> str | None:
-        """The product's page in Yochananof's shop, when the catalogue said where it is."""
-        return f"{SHOP_URL}{self.url_key}{self.url_suffix or ''}" if self.url_key else None
+    def url(self) -> str:
+        """The product in Yochananof's shop.
+
+        The shop opens a product as a popup over its home page, addressed by SKU; the
+        catalogue's url_key pages answer 404.
+        """
+        return f"{SHOP_URL}?openPopups=search-product-{self.sku}"
 
     @property
     def weighed(self) -> bool:
@@ -95,9 +90,7 @@ class Product:
         return self.price is not None and self.regular_price is not None and self.price < self.regular_price
 
     def to_dict(self) -> dict[str, Any]:
-        data = asdict(self)
-        del data["url_key"], data["url_suffix"]
-        return {**data, "on_sale": self.on_sale, "weighed": self.weighed, "url": self.url}
+        return {**asdict(self), "on_sale": self.on_sale, "weighed": self.weighed, "url": self.url}
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Product | None:
@@ -116,8 +109,6 @@ class Product:
             image_url=(data.get("small_image") or {}).get("url"),
             # Unknown counts as in stock: a missing field should not hide a price.
             in_stock=data.get("stock_status") != "OUT_OF_STOCK",
-            url_key=data.get("url_key") or None,
-            url_suffix=data.get("url_suffix") or None,
         )
 
 
@@ -126,17 +117,6 @@ class YochananofCatalog:
 
     def __init__(self, session: aiohttp.ClientSession) -> None:
         self._session = session
-        self._links = True
-
-    async def _products(self, query: str, variables: dict[str, Any], operation: str) -> dict[str, Any]:
-        if self._links:
-            try:
-                return await self._graphql(query.format(fields=_PRODUCT_FIELDS + _LINK_FIELDS), variables, operation)
-            except YochananofError as err:
-                if "Cannot query field" not in str(err):
-                    raise
-                self._links = False
-        return await self._graphql(query.format(fields=_PRODUCT_FIELDS), variables, operation)
 
     async def _graphql(self, query: str, variables: dict[str, Any], operation: str) -> dict[str, Any]:
         headers = {
@@ -165,11 +145,11 @@ class YochananofCatalog:
         return body.get("data") or {}
 
     async def search(self, text: str) -> list[Product]:
-        data = await self._products(_QUERY_SEARCH, {"search": text}, "ProductSearchWithoutFilters")
+        data = await self._graphql(_QUERY_SEARCH, {"search": text}, "ProductSearchWithoutFilters")
         raw = (data.get("productSearchWithoutFilters") or {}).get("products") or []
         return [p for p in (Product.from_api(r) for r in raw if r) if p is not None]
 
     async def product(self, sku: str) -> Product | None:
-        data = await self._products(_QUERY_PRODUCT, {"sku": sku}, "ProductItem")
+        data = await self._graphql(_QUERY_PRODUCT, {"sku": sku}, "ProductItem")
         raw = data.get("product")
         return Product.from_api(raw) if raw else None
