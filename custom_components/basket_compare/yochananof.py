@@ -14,6 +14,8 @@ from typing import Any
 
 import aiohttp
 
+from .order_parser import is_weighed
+
 GRAPHQL_URL = "https://api.yochananof.co.il/graphql"
 
 _PRODUCT_FIELDS = """
@@ -64,11 +66,21 @@ class Product:
     in_stock: bool
 
     @property
+    def weighed(self) -> bool:
+        """Whether the price is per kilogram.
+
+        item_unit cannot be trusted for this: Yochananof labels cucumbers "יח’" and prices
+        them per kilogram. Produce gives itself away by its SKU, a short shop code where
+        everything packaged has a barcode, or by "במשקל" in the name.
+        """
+        return is_weighed(self.item_unit) or "במשקל" in self.name or (self.sku.isdigit() and len(self.sku) < 7)
+
+    @property
     def on_sale(self) -> bool:
         return self.price is not None and self.regular_price is not None and self.price < self.regular_price
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "on_sale": self.on_sale}
+        return {**asdict(self), "on_sale": self.on_sale, "weighed": self.weighed}
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Product | None:

@@ -1,5 +1,19 @@
 # Changelog
 
+## [v0.1.1]
+
+Fixes from the first real basket:
+
+- Fruit and vegetables are no longer compared unit against kilo. Yochananof prices produce per
+  kilogram even where it says "יח'", which made ten cucumbers look like ₪69 there.
+- A match that only reads right is now marked for checking rather than trusted: when our name
+  gives a size the Yochananof product does not, when it is another brand, or when its price is
+  far off ours (usually another pack size).
+- Matches marked for checking are shown with their price but no longer count towards the totals,
+  the saving or the split recommendation, and are never sent to the Yochananof list. Fix one
+  with `basket_compare.set_match` to bring it in.
+- An edited order now shows its order number, taken from the original confirmation.
+
 ## [v0.1.0]
 
 First release.

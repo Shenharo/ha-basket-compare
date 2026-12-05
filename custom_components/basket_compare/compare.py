@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .matcher import MATCHED, NO_MATCH, UNCERTAIN
-from .order_parser import Order, OrderItem, is_weighed
+from .order_parser import Order, OrderItem
 from .yochananof import Product
 
 MANUAL = "manual"
@@ -25,6 +25,10 @@ SAME = "same"
 
 # Prices this close are the same price for the purpose of choosing a shop.
 _SAME_PRICE_MARGIN = 0.05
+
+# A unit price this many times dearer or cheaper than ours is almost always another pack
+# size (a six-pack for one bottle), not a real difference in price.
+_PACK_SIZE_RATIO = 2.5
 
 
 @dataclass
@@ -47,6 +51,8 @@ def _row(item: OrderItem, match: ItemMatch) -> dict[str, Any]:
         "difference": None,
         "cheaper": None,
         "comparable": False,
+        # In the totals and the split: comparable, and a match we trust.
+        "counted": False,
         "reason": None,
     }
 
@@ -59,13 +65,20 @@ def _row(item: OrderItem, match: ItemMatch) -> dict[str, Any]:
     if product.price is None:
         row["reason"] = "no_price"
         return row
-    if item.weighed != is_weighed(product.item_unit):
+    if item.weighed != product.weighed:
         row["reason"] = "different_units"
         return row
 
     yochananof_price = round(product.price * item.quantity, 2)
     difference = round(yochananof_price - item.price, 2)
+    status = match.status
+    ratio = product.price / item.unit_price if item.unit_price else 1.0
+    if status == MATCHED and not 1 / _PACK_SIZE_RATIO <= ratio <= _PACK_SIZE_RATIO:
+        status = UNCERTAIN
+        row["match"] = UNCERTAIN
+        row["reason"] = "price_gap"
     row.update(
+        counted=status != UNCERTAIN,
         yochananof_price=yochananof_price,
         difference=difference,
         comparable=True,
@@ -77,7 +90,9 @@ def _row(item: OrderItem, match: ItemMatch) -> dict[str, Any]:
 def compare(order: Order, matches: list[ItemMatch], split_threshold: float) -> dict[str, Any]:
     """Rows for every line, and the totals that the sensors and the card show."""
     rows = [_row(item, match) for item, match in zip(order.items, matches, strict=True)]
-    compared = [r for r in rows if r["comparable"]]
+    # Doubtful matches are shown with their price, but a guess does not get to move the
+    # totals or recommend a second shop.
+    compared = [r for r in rows if r["counted"]]
     cheaper_there = [r for r in compared if r["cheaper"] == YOCHANANOF]
     split_saving = round(sum(-r["difference"] for r in cheaper_there), 2)
 

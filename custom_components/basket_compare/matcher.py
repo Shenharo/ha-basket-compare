@@ -115,6 +115,25 @@ def score(item: OrderItem, product: Product) -> float:
     return min(result, 1.0)
 
 
+# What Yochananof puts in the brand field of unbranded produce.
+_GENERIC_BRAND = {"ללא", "מיתוג"}
+
+
+def doubtful(item: OrderItem, product: Product) -> bool:
+    """Reasons a good-reading match may still be another product.
+
+    The name says a size the candidate does not ("50 שקיקים" against a box that may hold
+    25), or the candidate is plainly another brand: its brand appears nowhere in our name
+    or manufacturer. Both read well and price differently, which is the costly mistake.
+    """
+    item_tokens = normalize(item.name)
+    if _sizes(item_tokens) and not _sizes(normalize(product.name)):
+        return True
+    brand = _words(normalize(product.brand)) - _GENERIC_BRAND
+    ours = _words(item_tokens) | _words(normalize(item.manufacturer))
+    return bool(brand) and not brand & ours
+
+
 def best_match(item: OrderItem, candidates: Iterable[Product]) -> tuple[Product | None, float, str]:
     """The likeliest candidate, its score, and whether to trust it."""
     best: Product | None = None
@@ -126,7 +145,8 @@ def best_match(item: OrderItem, candidates: Iterable[Product]) -> tuple[Product 
             best, best_score = product, value
     if best is None or best_score < UNCERTAIN_THRESHOLD:
         return None, best_score, NO_MATCH
-    return best, best_score, MATCHED if best_score >= MATCH_THRESHOLD else UNCERTAIN
+    trusted = best_score >= MATCH_THRESHOLD and not doubtful(item, best)
+    return best, best_score, MATCHED if trusted else UNCERTAIN
 
 
 def item_key(name: str) -> str:

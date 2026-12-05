@@ -127,7 +127,7 @@ class BasketCompareCard extends HTMLElement {
     if (!this._config.show_unmatched) rows = rows.filter((r) => r.yochananof);
     switch (this._filter) {
       case "cheaper":
-        return rows.filter((r) => r.cheaper === "yochananof");
+        return rows.filter((r) => r.counted && r.cheaper === "yochananof");
       case "deals":
         return rows.filter((r) => r.yochananof?.on_sale && r.match !== "ignored");
       case "unsure":
@@ -247,7 +247,7 @@ class BasketCompareCard extends HTMLElement {
         <div class="tile"><div class="label">חיסכון בפיצול</div><div class="value ${saving > 0 ? "pos" : ""}">${money(saving)}</div></div>
       </div>
       <div class="note">הושוו ${attrs.compared_count} מתוך ${attrs.items_count} מוצרים${
-        attrs.uncertain_count ? ` · ${attrs.uncertain_count} התאמות לבדיקה` : ""
+        attrs.uncertain_count ? ` · ${attrs.uncertain_count} התאמות לבדיקה, לא נכללות בסיכום` : ""
       }. מחיר יוחננוף הוא מחיר ליחידה ואינו כולל מבצעי כמות.</div>
       ${banner}`;
   }
@@ -275,23 +275,28 @@ class BasketCompareCard extends HTMLElement {
     let yo;
     if (r.comparable) {
       const regular = p.on_sale && p.regular_price ? `<s>${money(p.regular_price * r.quantity)}</s> ` : "";
-      yo = `${regular}${money(r.yochananof_price)}${p.on_sale ? ` <span class="badge">מבצע</span>` : ""}`;
+      yo = `${regular}${money(r.yochananof_price)}${p.on_sale ? ` <span class="badge">מבצע</span>` : ""}${
+        p.in_stock === false ? ` <span class="muted">(אזל)</span>` : ""
+      }`;
     } else {
       yo = `<span class="muted">${esc(REASONS[r.reason] || "")}</span>`;
     }
 
     let diff = "";
-    if (r.cheaper === "yochananof") diff = `<div class="diff pos">${ltr(`−₪${(-r.difference).toFixed(2)}`)}</div>`;
+    if (r.comparable && !r.counted) diff = `<div class="diff muted">?</div>`;
+    else if (r.cheaper === "yochananof") diff = `<div class="diff pos">${ltr(`−₪${(-r.difference).toFixed(2)}`)}</div>`;
     else if (r.cheaper === "hazi_hinam") diff = `<div class="diff neg">${ltr(`+₪${r.difference.toFixed(2)}`)}</div>`;
     else if (r.cheaper === "same") diff = `<div class="diff">=</div>`;
 
+    const label =
+      r.reason === "price_gap" ? "כנראה גודל אריזה אחר: " : r.match === "uncertain" ? "התאמה לא ודאית: " : "הותאם ידנית: ";
     const matchNote =
       p && (r.match === "uncertain" || r.match === "manual")
-        ? `<div class="match ${r.match}">${r.match === "uncertain" ? "התאמה לא ודאית: " : "הותאם ידנית: "}${esc(p.name)} · ${esc(p.sku)}</div>`
+        ? `<div class="match ${r.match}">${label}${esc(p.name)} · ${esc(p.sku)}</div>`
         : "";
 
     return `
-      <div class="row ${r.cheaper === "yochananof" ? "cheaper" : ""}">
+      <div class="row ${r.counted && r.cheaper === "yochananof" ? "cheaper" : ""}">
         ${img}
         <div class="info">
           <div class="name">${esc(r.name)}</div>

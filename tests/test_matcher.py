@@ -3,6 +3,7 @@
 from custom_components.basket_compare.matcher import (
     MATCHED,
     NO_MATCH,
+    UNCERTAIN,
     best_match,
     item_key,
     normalize,
@@ -78,3 +79,25 @@ def test_queries_go_from_specific_to_broad():
 
 def test_item_key_ignores_spacing_and_quotes():
     assert item_key('חלב  טרי 3% כשל"פ') == item_key("חלב טרי 3%")
+
+
+def test_a_size_we_cannot_confirm_is_uncertain():
+    tea = item("תה ירוק לימונית ולואיזה 50 שקיקים", "ויסוצקי ירוק")
+    found, _, status = best_match(tea, [product("תה ירוק לימונית ולואיזה", "ויסוצקי")])
+    assert found is not None
+    assert status == UNCERTAIN
+
+
+def test_another_brand_is_uncertain():
+    olives = item("טבעות זיתים ירוקים", "מוטולה")
+    assert best_match(olives, [product("טבעות זיתים ירוקים 560 גרם", "בית השיטה")])[2] == UNCERTAIN
+
+
+def test_a_brand_named_in_our_name_is_the_same_brand():
+    # Hatzi Hinam says the maker (תלמה); Yochananof says the brand (כיפלי), which our name has.
+    kipli = item("חטיף כיפלי בטעם גריל", "תלמה")
+    assert best_match(kipli, [product("כיפלי גריל", "כיפלי")])[2] == MATCHED
+
+
+def test_unbranded_produce_is_not_another_brand():
+    assert best_match(item("בננה"), [product("בננה", "ללא מיתוג", sku="623")])[2] == MATCHED

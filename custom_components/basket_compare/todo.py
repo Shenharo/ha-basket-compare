@@ -34,7 +34,9 @@ def describe(row: dict[str, Any]) -> str:
     """One line: what it costs here, what it costs there, which to buy."""
     parts = [f"{_quantity(row)} · חצי חינם ₪{row['price']:.2f}"]
     product = row.get("yochananof")
-    if row.get("comparable"):
+    if row.get("comparable") and not row.get("counted"):
+        parts.append(f"יוחננוף ₪{row['yochananof_price']:.2f}? (התאמה לא ודאית)")
+    elif row.get("comparable"):
         sale = " (מבצע)" if product and product.get("on_sale") else ""
         parts.append(f"יוחננוף ₪{row['yochananof_price']:.2f}{sale}")
         verdict = {

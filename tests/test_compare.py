@@ -13,7 +13,7 @@ from custom_components.basket_compare.order_parser import Order, OrderItem
 from custom_components.basket_compare.yochananof import Product
 
 
-def product(price, regular=None, unit="יח'", sku="1"):
+def product(price, regular=None, unit="יח'", sku="7290000000001", name="x"):
     return Product(
         sku=sku,
         name="x",
@@ -96,6 +96,34 @@ def test_unmatched_ignored_and_uncertain_are_counted_apart():
     )
     assert result["unmatched_count"] == 1
     assert result["uncertain_count"] == 1
-    assert result["compared_count"] == 1
+    # The uncertain line has a price to show, but stays out of the totals.
+    assert result["compared_count"] == 0
+    assert result["items"][2]["comparable"] and not result["items"][2]["counted"]
     assert result["yochananof_deals_count"] == 1
     assert [r["reason"] for r in result["items"]] == ["not_found", "ignored", None]
+
+
+def test_produce_is_per_kilo_whatever_its_unit_says():
+    # From a real basket: Yochananof labels cucumbers "יח’" and prices them per kilo,
+    # and its produce has a shop code, not a barcode. Ten cucumbers are not 69 shekels.
+    cucumber = product(6.9, unit="יח’", sku="695", name="מלפפון")
+    result = run([(line("מלפפון", price=7.67, quantity=10), ItemMatch(cucumber, MATCHED))])
+    assert result["items"][0]["reason"] == "different_units"
+    assert result["compared_count"] == 0
+
+
+def test_weighed_against_weighed_produce_is_compared():
+    cherry = product(22.9, unit="יח’", sku="728", name="עגבניות שרי במשקל")
+    row = run([(line("שרי", price=24.9, quantity=1, unit='ק"ג'), ItemMatch(cherry, MATCHED))])["items"][0]
+    assert row["counted"]
+    assert row["cheaper"] == YOCHANANOF
+
+
+def test_a_price_far_off_ours_is_another_pack_size():
+    # One yogurt drink at 6.10 against Yochananof's 22.50: a multipack, not a dear drink.
+    result = run([(line("משקה יוגורט", price=12.2, quantity=2), ItemMatch(product(22.5), MATCHED))])
+    row = result["items"][0]
+    assert row["match"] == UNCERTAIN
+    assert row["reason"] == "price_gap"
+    assert not row["counted"]
+    assert result["split_saving"] == 0

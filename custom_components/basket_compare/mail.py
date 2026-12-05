@@ -143,6 +143,20 @@ def _html_body(conn: imaplib.IMAP4_SSL, uid: bytes) -> str | None:
     return None
 
 
+def _order_number_before(conn: imaplib.IMAP4_SSL, older: list[_Header]) -> str | None:
+    """The number of the order an edit belongs to.
+
+    An edit email (אישור עריכת הזמנה) leaves the order number out; the original
+    confirmation (אישור הזמנה) has it, so the nearest older one gives it back.
+    """
+    for header in older:
+        if "עריכת" in header.subject or "שינוי" in header.subject:
+            continue
+        html = _html_body(conn, header.uid)
+        return parse_order_html(html).order_number if html else None
+    return None
+
+
 def fetch_latest_order(settings: MailSettings) -> Order | None:
     """The basket in the newest email that has one; None if the shop never sent one.
 
@@ -158,7 +172,7 @@ def fetch_latest_order(settings: MailSettings) -> Order | None:
         headers.sort(key=lambda h: (h.received or datetime.min.replace(tzinfo=UTC), int(h.uid)), reverse=True)
 
         newer_delivery: Order | None = None
-        for header in headers:
+        for index, header in enumerate(headers):
             html = _html_body(conn, header.uid)
             if not html:
                 continue
@@ -177,6 +191,8 @@ def fetch_latest_order(settings: MailSettings) -> Order | None:
             ):
                 order.delivery_date = newer_delivery.delivery_date
                 order.delivery_window = newer_delivery.delivery_window or order.delivery_window
+            if not order.order_number:
+                order.order_number = _order_number_before(conn, headers[index + 1 :])
             return order
         return None
     except (OSError, imaplib.IMAP4.error) as err:

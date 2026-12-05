@@ -40,8 +40,8 @@ The delivery address and phone numbers in the email are not copied into Home Ass
 
 | Attribute | Meaning |
 |---|---|
-| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `price`, `regular_price`, `on_sale`, `image_url`), `yochananof_price` (the same quantity at Yochananof), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `reason`. Not stored in history. |
-| `hazi_hinam_compared_total`, `yochananof_compared_total` | The lines that could be compared, at each shop. |
+| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `price`, `regular_price`, `on_sale`, `image_url`), `yochananof_price` (the same quantity at Yochananof), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
+| `hazi_hinam_compared_total`, `yochananof_compared_total` | The counted lines, at each shop. |
 | `split_saving`, `split_threshold`, `split_recommended` | The saving, the threshold set in the options, and whether the saving reaches it. |
 | `items_count`, `compared_count`, `uncertain_count`, `unmatched_count` | How much of the basket was compared. |
 | `cheaper_at_yochananof_count`, `cheaper_at_hazi_hinam_count`, `yochananof_deals_count` | Counts for the card's filters. |
@@ -54,7 +54,7 @@ The delivery address and phone numbers in the email are not copied into Home Ass
 |---|---|
 | `basket_compare.refresh` | Reads the mailbox and looks every Yochananof price up again now. |
 | `basket_compare.set_match` | `item` (the name as in the order) plus `sku` pins a line to that Yochananof product; `ignore: true` leaves it out of the comparison; neither goes back to the automatic match. Kept across restarts. |
-| `basket_compare.send_to_yochananof` | Adds lines to the Yochananof smart-cart list through `yochananof.add_item`. `which`: `cheaper` (default), `deals`, or `all`. Needs the Yochananof integration set up. Sending twice adds the quantities twice. Returns what was sent. |
+| `basket_compare.send_to_yochananof` | Adds lines to the Yochananof smart-cart list through `yochananof.add_item`. `which`: `cheaper` (default), `deals`, or `all`; uncertain matches are never sent. Needs the Yochananof integration set up. Sending twice adds the quantities twice. Returns what was sent. |
 
 ## The card
 
@@ -98,13 +98,19 @@ missing matches). The send button is disabled until the Yochananof integration i
 - **Matching is by name.** The email has no barcodes, only the product's name and manufacturer as
   Hatzi Hinam writes them. Each line is searched in Yochananof's catalogue and the best candidate is
   graded: *matched*, *uncertain* (shown in orange on the card, under "to check") or *not found*.
-  Sizes must agree, so a 350 g jar is never taken for the 750 g one. Anything wrong can be fixed
-  with `basket_compare.set_match`.
+  Sizes must agree, so a 350 g jar is never taken for the 750 g one. A match is only *uncertain*
+  when our name gives a size the candidate does not, when the candidate is another brand, or when
+  its price is more than 2.5 times ours either way (almost always another pack size).
+- **Uncertain matches do not count.** They are listed with Yochananof's price, but stay out of the
+  totals, the saving and the split recommendation, and are never sent to the Yochananof list.
+  `basket_compare.set_match` pins the right product (or confirms this one) and brings the line in.
 - **Hatzi Hinam's price already includes its deals**, including "2 for ₪20". Yochananof's price is
   the per-unit price (sale price when on sale) and does **not** include multi-buy deals, so an
   item can be cheaper at Yochananof in a way the card does not see.
 - **Lines counted differently are not compared.** Hatzi Hinam sells cucumbers by the unit,
-  Yochananof by the kilogram; dividing one by the other would invent a saving.
+  Yochananof by the kilogram; dividing one by the other would invent a saving. Yochananof's own
+  unit label is not trusted for this: it says "יח'" on produce priced per kilo, so produce is
+  recognised by its short shop code (packaged goods have a barcode) or "במשקל" in the name.
 - **Yochananof's API rejects some networks.** It is the same public catalogue search that
   yochananof_ha uses, and works from a home connection; it refuses cloud servers. If it does not
   answer, the card says so and still shows the order.

@@ -17,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 import voluptuous as vol
 
-from .compare import IGNORED, YOCHANANOF
+from .compare import IGNORED, UNCERTAIN, YOCHANANOF
 from .const import (
     ATTR_ENTRY_ID,
     ATTR_IGNORE,
@@ -105,9 +105,10 @@ def _register_services(hass: HomeAssistant) -> None:
         rows: list[dict[str, Any]] = []
         for row in comparison["items"]:
             product = row["yochananof"]
-            if not product or row["match"] == IGNORED:
+            # Only matches we trust: a guess would put the wrong product in the cart.
+            if not product or row["match"] == IGNORED or row["match"] == UNCERTAIN:
                 continue
-            if which == WHICH_CHEAPER and row["cheaper"] != YOCHANANOF:
+            if which == WHICH_CHEAPER and not (row["counted"] and row["cheaper"] == YOCHANANOF):
                 continue
             if which == WHICH_DEALS and not product["on_sale"]:
                 continue
