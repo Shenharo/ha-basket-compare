@@ -113,7 +113,8 @@ the link still lands on a list with the product in it.
   totals, the saving and the split recommendation, and are never sent to the Yochananof list.
   `basket_compare.set_match` pins the right product (or confirms this one) and brings the line in.
 - **Deals count at both shops.** Hatzi Hinam's line price already includes its deals, "2 for ₪20"
-  among them. Yochananof's multi-buy is not in its price fields but in a label ("2 יח' ב- 35 ₪"),
+  among them. Yochananof's multi-buy, and some of its sale prices, are not in its price fields but
+  in a label ("2 יח' ב- 35 ₪", "במבצע 22.90 ₪"),
   so the label is read and the deal applied to every full set of the ordered quantity: two teas
   at "2 for ₪35" cost ₪35, one costs the single price and shows the deal as a hint. Deals for
   Yochananof's club only are shown but not applied, since being a member is not something this

@@ -61,6 +61,7 @@ def test_a_deal_label_reads_as_count_and_total():
     assert parse_deal("2 יח' ב- ‏35 ₪") == (2, 35.0)
     assert parse_deal("3 יח׳ ב-10.90 ₪") == (3, 10.9)
     assert parse_deal("ב- 9.90 ₪") == (1, 9.9)
+    assert parse_deal("במבצע 22.90 ₪") == (1, 22.9)
     assert parse_deal("מבצע מועדון") is None
 
 
@@ -78,6 +79,12 @@ def test_a_club_only_deal_is_shown_but_not_counted():
     assert tea.on_sale
     assert round(tea.price_for(2), 2) == 45.8
     assert tea.to_dict()["deal_price"] is None
+
+
+def test_a_one_unit_sale_lowers_the_price():
+    paste = _product(price=29.9, regular_price=29.9, deal="במבצע 22.90 ₪")
+    assert paste.price_for(1) == 22.9
+    assert round(paste.price_for(3), 2) == 68.7
 
 
 def test_a_deal_dearer_than_the_price_is_ignored():

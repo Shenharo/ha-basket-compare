@@ -5,7 +5,8 @@
 - Every line on the card now links to both shops. Hatzi Hinam opens its search for the product,
   by barcode when the match is trusted, so the product is the one result. Yochananof opens the
   matched product in its shop.
-- Yochananof's multi-buy deals ("2 יח' ב- 35 ₪") are now read and applied to the quantity you
+- Yochananof's multi-buy deals ("2 יח' ב- 35 ₪"), and sale prices it shows only on the label
+  ("במבצע 22.90 ₪"), are now read and applied to the quantity you
   ordered, so the comparison, the totals and the saving count them. The card labels them, and the
   "deals at Yochananof" filter and the `deals` choice of `send_to_yochananof` include them. Deals
   for Yochananof's club only are labelled but not counted.

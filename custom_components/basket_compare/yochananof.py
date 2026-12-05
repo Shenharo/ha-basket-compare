@@ -53,7 +53,8 @@ query ProductItem($sku: String!) {{
 
 # A multi-buy is not in any price field: final_price stays the single-unit price and the
 # deal comes only as the label the shop prints, "2 יח' ב- ‏35 ₪", bidi mark included.
-_DEAL_RE = re.compile(r"(?:(\d+)\s*יח['׳’]?\s*)?ב-?\s*(\d+(?:\.\d+)?)")
+# A one-unit sale reads "במבצע 22.90 ₪", also with the price left in final_price unchanged.
+_DEAL_RE = re.compile(r"(?:(\d+)\s*יח['׳’]?\s*)?(?:במבצע|ב-?)\s*(\d+(?:\.\d+)?)")
 _BIDI_MARKS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
