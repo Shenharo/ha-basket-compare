@@ -2,6 +2,14 @@
 
 ## [v0.2.0]
 
+- Each line now gets its barcode from Hatzi Hinam's published price files (the ones the price
+  transparency law requires), and is matched to Yochananof by that barcode. The same barcode is the
+  same product, so these lines are no longer guessed from the name, and the 25-bag tea can no longer
+  stand in for the 50-bag one. Where Yochananof does not carry the barcode, the closest name is
+  shown marked for checking.
+- Hatzi Hinam's deals on the lines you ordered are now shown with their terms ("תה ירוק ויסוצקי 2
+  ב-42"), from the same files. Its price in the comparison already included them.
+
 - Every line on the card now links to both shops. Hatzi Hinam opens its search for the product,
   by barcode when the match is trusted, so the product is the one result. Yochananof opens the
   matched product in its shop.

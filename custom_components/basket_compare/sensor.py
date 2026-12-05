@@ -118,6 +118,11 @@ class ComparisonSensor(_Base):
             handling_fee=order.handling_fee,
             prices_checked=data.prices_checked.isoformat() if data.prices_checked else None,
             yochananof_error=data.yochananof_error,
+            hazi_hinam_files_loaded=(
+                files.loaded_at.isoformat() if (files := self.coordinator.hazi_hinam).loaded_at else None
+            ),
+            hazi_hinam_error=self.coordinator.hazi_hinam_error,
+            barcode_count=sum(1 for item in order.items if item.barcode),
         )
         if data.comparison:
             attributes.update(data.comparison)

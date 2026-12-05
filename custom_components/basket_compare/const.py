@@ -22,6 +22,10 @@ DEFAULT_SPLIT_THRESHOLD = 30.0  # shekels
 # move more slowly, and looking up fifty products is fifty requests to Yochananof.
 PRICE_REFRESH = timedelta(hours=6)
 
+# Hatzi Hinam publishes its files every few hours; a basket only needs them fresh enough
+# for today's barcodes and deals, and the price file is half a megabyte.
+HAZI_HINAM_REFRESH = timedelta(hours=6)
+
 # Searches at once against Yochananof. Enough to finish a basket in seconds, few enough
 # not to look like a scraper.
 LOOKUP_CONCURRENCY = 4

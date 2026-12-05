@@ -26,6 +26,14 @@ updates the delivery date of the order.
 
 The mailbox is opened **read-only**: nothing is marked as read, moved or deleted.
 
+The email names each product but gives no barcode. Hatzi Hinam's **published price files** fill
+that in: the price-transparency law has every large chain publish, per store, every product with its
+barcode and every promotion with its terms, and Hatzi Hinam lists them at
+[shop.hazi-hinam.co.il/Prices](https://shop.hazi-hinam.co.il/Prices) as plain downloads. The online
+shop's files (store 103) are read every 6 hours; their names are the email's names, so each line
+gets its barcode, and with it Hatzi Hinam's current deal on it. If the files cannot be read, the
+comparison carries on by name, as it would without them.
+
 ## What you get
 
 | Entity | What it is |
@@ -40,13 +48,14 @@ The delivery address and phone numbers in the email are not copied into Home Ass
 
 | Attribute | Meaning |
 |---|---|
-| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `brand`, `price`, `regular_price`, `on_sale`, `weighed`, `in_stock`, `image_url`, `deal` — the shop's deal label such as "2 יח' ב- 35 ₪", `deal_loyalty_only`, and `deal_count` / `deal_price` when the deal is applied to the price), `yochananof_price` (the same quantity at Yochananof, multi-buy deals included), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
+| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `barcode` (from Hatzi Hinam's price file, or null), `deal` (Hatzi Hinam's promotion on it: `description`, `min_qty`, `price` for that many, `club_only`; or null), `yochananof` (the matched product: `sku`, `name`, `brand`, `price`, `regular_price`, `on_sale`, `weighed`, `in_stock`, `image_url`, `deal` — the shop's deal label such as "2 יח' ב- 35 ₪", `deal_loyalty_only`, and `deal_count` / `deal_price` when the deal is applied to the price), `yochananof_price` (the same quantity at Yochananof, multi-buy deals included), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
 | `hazi_hinam_compared_total`, `yochananof_compared_total` | The counted lines, at each shop. |
 | `split_saving`, `split_threshold`, `split_recommended` | The saving, the threshold set in the options, and whether the saving reaches it. |
 | `items_count`, `compared_count`, `uncertain_count`, `unmatched_count` | How much of the basket was compared. |
 | `cheaper_at_yochananof_count`, `cheaper_at_hazi_hinam_count`, `yochananof_deals_count` | Counts for the card's filters. |
 | `order_number`, `delivery_date`, `delivery_window`, `upcoming`, `order_total`, `handling_fee` | From the email. |
 | `prices_checked`, `yochananof_error` | When Yochananof was last asked, and what went wrong if it did not answer at all. |
+| `hazi_hinam_files_loaded`, `hazi_hinam_error`, `barcode_count` | When Hatzi Hinam's price files were last read, what went wrong if they could not be, and how many lines got a barcode. |
 
 ## Services
 
@@ -102,9 +111,11 @@ the link still lands on a list with the product in it.
 
 ## How the comparison works, and where it is approximate
 
-- **Matching is by name.** The email has no barcodes, only the product's name and manufacturer as
-  Hatzi Hinam writes them. Each line is searched in Yochananof's catalogue and the best candidate is
-  graded: *matched*, *uncertain* (shown in orange on the card, under "to check") or *not found*.
+- **Matching is by barcode where it can be, by name where it cannot.** A line with a barcode from
+  Hatzi Hinam's price file is looked up in Yochananof's catalogue by that barcode: the same barcode
+  is the same product, so it is *matched* outright. Where Yochananof does not carry that barcode,
+  the closest name is shown but only as *uncertain*, since it is by definition another product.
+  Lines without a barcode are searched by name and the best candidate is graded: *matched*, *uncertain* (shown in orange on the card, under "to check") or *not found*.
   Sizes must agree, so a 350 g jar is never taken for the 750 g one, nor 3% milk for 1%. A match is
   only *uncertain* when our name gives a pack size the candidate does not (a fat percentage the
   catalogue leaves out does not count), when the candidate is another brand, or when

@@ -65,6 +65,9 @@ class OrderItem:
     unit: str
     price: float
     regular_price: float | None = None
+    # Not in the email: filled in from Hatzi Hinam's published files when they could be read.
+    barcode: str | None = None
+    deal: dict[str, Any] | None = None
 
     @property
     def weighed(self) -> bool:

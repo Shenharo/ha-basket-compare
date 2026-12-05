@@ -12,6 +12,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.basket_compare.const import DOMAIN
+from custom_components.basket_compare.hazi_hinam import HaziHinamError, HaziHinamFiles
 from custom_components.basket_compare.mail import MailAuthError
 from custom_components.basket_compare.order_parser import parse_order_html
 from custom_components.basket_compare.yochananof import Product
@@ -60,6 +61,8 @@ def mock_sources():
     with (
         patch("custom_components.basket_compare.coordinator.fetch_latest_order", return_value=_order()) as fetch,
         patch("custom_components.basket_compare.coordinator.YochananofCatalog") as catalog_cls,
+        # Hatzi Hinam's files are their own test; here the comparison runs by name.
+        patch.object(HaziHinamFiles, "find_files", AsyncMock(side_effect=HaziHinamError("offline"))),
     ):
         catalog = catalog_cls.return_value
         catalog.search = AsyncMock(side_effect=search)
@@ -202,3 +205,50 @@ async def test_a_refused_password_asks_for_a_new_one(hass: HomeAssistant):
     assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
     flows = hass.config_entries.flow.async_progress()
     assert any(f["context"]["source"] == "reauth" for f in flows)
+
+
+async def test_a_barcode_from_hatzi_hinam_matches_exactly(hass: HomeAssistant, mock_sources):
+    import gzip
+
+    # Yochananof names this product nothing like the order does: only the barcode can match it.
+    prices = gzip.compress(
+        '<Root><Items><Item><ItemCode>7290001491096</ItemCode><ItemName>נוטלה ממרח אגוזי לוז עם קקאו - 750 גרם כשל"פ'
+        "</ItemName><LastSaleDateTime>2026-12-04T09:44:00</LastSaleDateTime></Item></Items></Root>".encode()
+    )
+    promos = gzip.compress(
+        "<Root><Promotions><Promotion><PromotionDescription>נוטלה 2 ב-40</PromotionDescription><ClubID>0</ClubID>"
+        "<PromotionItems><PromotionItem><ItemCode>7290001491096</ItemCode><MinQty>2</MinQty>"
+        "<DiscountedPrice>40.00</DiscountedPrice></PromotionItem></PromotionItems></Promotion></Promotions></Root>".encode()
+    )
+    exact = Product(
+        sku="7290001491096",
+        name="שוקולד להשחר",
+        brand=None,
+        item_unit="יח'",
+        price=19.0,
+        regular_price=19.0,
+        image_url=None,
+        in_stock=True,
+    )
+    _, catalog = mock_sources
+    original = catalog.product.side_effect
+
+    async def product(sku):
+        return exact if sku == exact.sku else await original(sku)
+
+    catalog.product.side_effect = product
+    files = {"PriceFull": "https://blob/p.gz", "PromoFull": "https://blob/q.gz"}
+    with (
+        patch.object(HaziHinamFiles, "find_files", AsyncMock(return_value=files)),
+        patch.object(
+            HaziHinamFiles, "download", AsyncMock(side_effect=lambda url: prices if "p.gz" in url else promos)
+        ),
+    ):
+        await _setup(hass)
+
+    state = hass.states.get("sensor.basket_compare_saving_by_splitting")
+    assert state.attributes["barcode_count"] == 1
+    nutella = next(r for r in state.attributes["items"] if r["name"].startswith("נוטלה"))
+    assert nutella["barcode"] == "7290001491096"
+    assert nutella["match"] == "matched" and nutella["yochananof"]["sku"] == "7290001491096"
+    assert nutella["deal"]["description"] == "נוטלה 2 ב-40" and nutella["deal"]["min_qty"] == 2

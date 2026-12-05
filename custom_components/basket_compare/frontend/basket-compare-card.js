@@ -77,9 +77,11 @@ function storeLink(label, url) {
     title="פתיחה באתר ${label}">${label} ↗</a>`;
 }
 
-// A shop's barcode, not its short code for produce, and only for a match we trust: an
-// uncertain one is likely another pack, and its barcode would open the wrong product.
+// The line's own barcode, from Hatzi Hinam's price file; failing that, the matched one, a
+// shop's barcode rather than its short code for produce, and only for a match we trust:
+// an uncertain one is likely another pack, and its barcode would open the wrong product.
 function barcode(r) {
+  if (r.barcode) return r.barcode;
   const sku = r.yochananof?.sku;
   return sku && /^\d{8,}$/.test(sku) && (r.match === "matched" || r.match === "manual") ? sku : null;
 }
@@ -305,7 +307,10 @@ class BasketCompareCard extends HTMLElement {
     const img = p?.image_url
       ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
       : `<div class="noimg"></div>`;
-    const hh = `${r.regular_price ? `<s>${money(r.regular_price)}</s> ` : ""}${money(r.price)}`;
+    const hhDeal = r.deal?.description
+      ? ` <span class="badge">${esc(r.deal.description)}${r.deal.club_only ? " למועדון" : ""}</span>`
+      : "";
+    const hh = `${r.regular_price ? `<s>${money(r.regular_price)}</s> ` : ""}${money(r.price)}${hhDeal}`;
 
     let yo;
     if (r.comparable) {
