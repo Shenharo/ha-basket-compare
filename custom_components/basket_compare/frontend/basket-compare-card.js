@@ -309,8 +309,13 @@ class BasketCompareCard extends HTMLElement {
 
     let yo;
     if (r.comparable) {
-      const regular = p.on_sale && p.regular_price ? `<s>${money(p.regular_price * r.quantity)}</s> ` : "";
-      yo = `${regular}${money(r.yochananof_price)}${p.on_sale ? ` <span class="badge">מבצע</span>` : ""}${
+      // Struck through only when this line actually costs less than the regular price: a
+      // "2 for" deal on a line of one is a label, not a saving.
+      const full = p.regular_price ? p.regular_price * r.quantity : null;
+      const regular = full && full - r.yochananof_price > 0.005 ? `<s>${money(full)}</s> ` : "";
+      const club = p.deal_loyalty_only ? " למועדון" : "";
+      const badge = p.deal ? `${esc(p.deal)}${club}` : "מבצע";
+      yo = `${regular}${money(r.yochananof_price)}${p.on_sale ? ` <span class="badge">${badge}</span>` : ""}${
         p.in_stock === false ? ` <span class="muted">(אזל)</span>` : ""
       }`;
     } else {
@@ -388,7 +393,7 @@ const STYLE = `
   .chip.on { background: var(--primary-color); color: var(--text-primary-color, #fff); border-color: var(--primary-color); }
   .chip span { opacity: .7; }
   .rows { display: flex; flex-direction: column; }
-  .row { display: grid; grid-template-columns: 40px 1fr 200px 76px; gap: 10px; align-items: center;
+  .row { display: grid; grid-template-columns: 40px 1fr minmax(200px, auto) 76px; gap: 10px; align-items: center;
          padding: 8px 4px; border-bottom: 1px solid var(--divider-color); }
   .row.cheaper { background: rgba(46,125,50,.06); }
   .row img, .noimg { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; background: #fff; }
@@ -398,11 +403,13 @@ const STYLE = `
   .match.uncertain { color: var(--warning-color, #ed6c02); }
   .match.manual { color: var(--secondary-text-color); }
   .prices { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: baseline; font-size: .9em; }
+  .prices .store { white-space: nowrap; }
   a.store.link { color: var(--primary-color); text-decoration: none; }
   a.store.link:hover { text-decoration: underline; }
   .prices .val { text-align: left; white-space: nowrap; }
   s { color: var(--secondary-text-color); font-size: .85em; }
-  .badge { background: var(--error-color, #c62828); color: #fff; border-radius: 6px; padding: 0 5px; font-size: .75em; }
+  .badge { background: var(--error-color, #c62828); color: #fff; border-radius: 6px; padding: 0 5px; font-size: .75em;
+           display: inline-block; white-space: nowrap; }
   .diff { text-align: left; font-weight: 600; white-space: nowrap; }
   .footer { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
   .msg { flex: 1; color: var(--secondary-text-color); font-size: .85em; }
@@ -416,7 +423,8 @@ const STYLE = `
     .tiles { grid-template-columns: 1fr 1fr; }
     .tiles .tile:last-child { grid-column: span 2; }
     .row { grid-template-columns: 36px 1fr 68px; }
-    .row .prices { grid-column: 2; grid-row: 2; }
+    .row .prices { grid-column: 2; grid-row: 2; min-width: 0; }
+    .prices .val { white-space: normal; }
     .row .diff { grid-column: 3; grid-row: 1 / span 2; }
   }
 `;

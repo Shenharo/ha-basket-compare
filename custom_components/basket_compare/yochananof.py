@@ -1,7 +1,8 @@
 """Yochananof's public product search, for prices only.
 
 The queries and the response shape are the ones the Yochananof integration
-(github.com/saarglobin/yochananof_ha) already uses against the same GraphQL endpoint.
+(github.com/saarglobin/yochananof_ha) already uses against the same GraphQL endpoint,
+plus `discount_details`, which the shop's own site asks for to print its multi-buy deals.
 Searching the catalogue needs no account, so comparing prices does not need the
 Yochananof integration installed; only sending items to its shopping list does, and that
 goes through its own `yochananof.add_item` service rather than a copy of its client.
@@ -10,6 +11,7 @@ goes through its own `yochananof.add_item` service rather than a copy of its cli
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import re
 from typing import Any
 
 import aiohttp
@@ -25,6 +27,7 @@ brand
 item_unit
 stock_status
 small_image { url }
+discount_details { description is_loyalty_only }
 price_range {
   maximum_price {
     final_price { value }
@@ -48,6 +51,22 @@ query ProductItem($sku: String!) {{
 """
 
 
+# A multi-buy is not in any price field: final_price stays the single-unit price and the
+# deal comes only as the label the shop prints, "2 יח' ב- ‏35 ₪", bidi mark included.
+_DEAL_RE = re.compile(r"(?:(\d+)\s*יח['׳’]?\s*)?ב-?\s*(\d+(?:\.\d+)?)")
+_BIDI_MARKS = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def parse_deal(text: str | None) -> tuple[int, float] | None:
+    """How many for how much, from a deal label; None for a label that says neither."""
+    if not text:
+        return None
+    found = _DEAL_RE.search(_BIDI_MARKS.sub("", text))
+    if not found:
+        return None
+    return int(found.group(1) or 1), float(found.group(2))
+
+
 class YochananofError(Exception):
     """Yochananof answered with an error, or did not answer."""
 
@@ -64,6 +83,8 @@ class Product:
     regular_price: float | None
     image_url: str | None
     in_stock: bool
+    deal: str | None = None
+    deal_loyalty_only: bool = False
 
     @property
     def weighed(self) -> bool:
@@ -77,10 +98,42 @@ class Product:
 
     @property
     def on_sale(self) -> bool:
-        return self.price is not None and self.regular_price is not None and self.price < self.regular_price
+        """A lower price per unit, or a deal of any kind on the label."""
+        cheaper = self.price is not None and self.regular_price is not None and self.price < self.regular_price
+        return cheaper or self.deal is not None
+
+    def _multi_buy(self) -> tuple[int, float] | None:
+        """The deal as a count and a total, when anyone can have it and it is cheaper."""
+        terms = parse_deal(self.deal)
+        if terms is None or self.deal_loyalty_only or self.weighed or self.price is None:
+            return None
+        count, total = terms
+        return terms if total < count * self.price else None
+
+    def price_for(self, quantity: float) -> float | None:
+        """What this quantity costs, with the multi-buy applied to every full set of it.
+
+        Club-only deals are left out: whether the household is in Yochananof's club is not
+        something this side can know, and a saving it may not get is the wrong way to err.
+        """
+        if self.price is None:
+            return None
+        terms = self._multi_buy()
+        if terms is None:
+            return self.price * quantity
+        count, total = terms
+        sets = int(quantity // count)
+        return sets * total + (quantity - sets * count) * self.price
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "on_sale": self.on_sale, "weighed": self.weighed}
+        terms = self._multi_buy()
+        return {
+            **asdict(self),
+            "on_sale": self.on_sale,
+            "weighed": self.weighed,
+            "deal_count": terms[0] if terms else None,
+            "deal_price": terms[1] if terms else None,
+        }
 
     @classmethod
     def from_api(cls, data: dict[str, Any]) -> Product | None:
@@ -99,6 +152,8 @@ class Product:
             image_url=(data.get("small_image") or {}).get("url"),
             # Unknown counts as in stock: a missing field should not hide a price.
             in_stock=data.get("stock_status") != "OUT_OF_STOCK",
+            deal=_BIDI_MARKS.sub("", (data.get("discount_details") or {}).get("description") or "").strip() or None,
+            deal_loyalty_only=bool((data.get("discount_details") or {}).get("is_loyalty_only")),
         )
 
 

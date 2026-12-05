@@ -40,7 +40,7 @@ The delivery address and phone numbers in the email are not copied into Home Ass
 
 | Attribute | Meaning |
 |---|---|
-| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `brand`, `price`, `regular_price`, `on_sale`, `weighed`, `in_stock`, `image_url`), `yochananof_price` (the same quantity at Yochananof), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
+| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `brand`, `price`, `regular_price`, `on_sale`, `weighed`, `in_stock`, `image_url`, `deal` — the shop's deal label such as "2 יח' ב- 35 ₪", `deal_loyalty_only`, and `deal_count` / `deal_price` when the deal is applied to the price), `yochananof_price` (the same quantity at Yochananof, multi-buy deals included), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `counted` (whether it is in the totals: comparable and not uncertain), `reason` (`not_found`, `different_units`, `no_price`, `ignored`, `lookup_failed`, or `price_gap` for a likely pack-size mismatch). Not stored in history. |
 | `hazi_hinam_compared_total`, `yochananof_compared_total` | The counted lines, at each shop. |
 | `split_saving`, `split_threshold`, `split_recommended` | The saving, the threshold set in the options, and whether the saving reaches it. |
 | `items_count`, `compared_count`, `uncertain_count`, `unmatched_count` | How much of the basket was compared. |
@@ -112,9 +112,12 @@ the link still lands on a list with the product in it.
 - **Uncertain matches do not count.** They are listed with Yochananof's price, but stay out of the
   totals, the saving and the split recommendation, and are never sent to the Yochananof list.
   `basket_compare.set_match` pins the right product (or confirms this one) and brings the line in.
-- **Hatzi Hinam's price already includes its deals**, including "2 for ₪20". Yochananof's price is
-  the per-unit price (sale price when on sale) and does **not** include multi-buy deals, so an
-  item can be cheaper at Yochananof in a way the card does not see.
+- **Deals count at both shops.** Hatzi Hinam's line price already includes its deals, "2 for ₪20"
+  among them. Yochananof's multi-buy is not in its price fields but in a label ("2 יח' ב- 35 ₪"),
+  so the label is read and the deal applied to every full set of the ordered quantity: two teas
+  at "2 for ₪35" cost ₪35, one costs the single price and shows the deal as a hint. Deals for
+  Yochananof's club only are shown but not applied, since being a member is not something this
+  side can know.
 - **Lines counted differently are not compared.** Hatzi Hinam sells cucumbers by the unit,
   Yochananof by the kilogram; dividing one by the other would invent a saving. Yochananof's own
   unit label is not trusted for this: it says "יח'" on produce priced per kilo, so produce is

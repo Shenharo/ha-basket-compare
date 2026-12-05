@@ -37,7 +37,9 @@ def describe(row: dict[str, Any]) -> str:
     if row.get("comparable") and not row.get("counted"):
         parts.append(f"יוחננוף ₪{row['yochananof_price']:.2f}? (התאמה לא ודאית)")
     elif row.get("comparable"):
-        sale = " (מבצע)" if product and product.get("on_sale") else ""
+        sale = ""
+        if product and product.get("on_sale"):
+            sale = f" ({product['deal']})" if product.get("deal") else " (מבצע)"
         parts.append(f"יוחננוף ₪{row['yochananof_price']:.2f}{sale}")
         verdict = {
             YOCHANANOF: f"זול ביוחננוף ב-₪{-row['difference']:.2f}",

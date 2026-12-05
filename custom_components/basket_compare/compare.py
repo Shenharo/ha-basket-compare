@@ -69,7 +69,7 @@ def _row(item: OrderItem, match: ItemMatch) -> dict[str, Any]:
         row["reason"] = "different_units"
         return row
 
-    yochananof_price = round(product.price * item.quantity, 2)
+    yochananof_price = round(product.price_for(item.quantity), 2)
     difference = round(yochananof_price - item.price, 2)
     status = match.status
     ratio = product.price / item.unit_price if item.unit_price else 1.0
