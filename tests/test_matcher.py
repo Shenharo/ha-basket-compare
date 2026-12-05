@@ -115,3 +115,8 @@ def test_a_different_fat_percentage_is_still_another_product():
         [product("חלב טרי 3% שומן", "חלב תנובה", sku="3"), product("חלב טרי 1% שומן", "חלב תנובה", sku="1")],
     )
     assert found is not None and found.sku == "1"
+
+
+def test_a_percentage_missing_still_weighs_against_a_weak_candidate():
+    diet = item('יופלה יוגורט דיאט אננס 0% שומן כשל"פ', "יופלה Yoplait")
+    assert best_match(diet, [product("משקה יוגורט GO בטעם מנגו אננס", "יופלה")])[2] != MATCHED

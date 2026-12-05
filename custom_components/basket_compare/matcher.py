@@ -122,7 +122,10 @@ def score(item: OrderItem, product: Product) -> float:
     product_sizes = _sizes(normalize(product.name))
     if item_sizes and product_sizes and not item_sizes & product_sizes:
         result *= 0.5
-    elif _pack_sizes(item_tokens) and not product_sizes:
+    elif item_sizes and not product_sizes:
+        # Mild, and percentages included: "0%" missing from a candidate is weak evidence
+        # on its own (Yochananof leaves Napoleon's 25% out), but it is what keeps a mango
+        # yogurt drink from passing for a diet yogurt that shares two words with it.
         result *= 0.85
 
     return min(result, 1.0)
