@@ -1,0 +1,80 @@
+"""Matching Hatzi Hinam's names to Yochananof's products."""
+
+from custom_components.basket_compare.matcher import (
+    MATCHED,
+    NO_MATCH,
+    best_match,
+    item_key,
+    normalize,
+    score,
+    search_queries,
+)
+from custom_components.basket_compare.order_parser import OrderItem
+from custom_components.basket_compare.yochananof import Product
+
+
+def product(name, brand=None, sku="1", price=10.0, regular=None, unit="יח'", in_stock=True):
+    return Product(
+        sku=sku,
+        name=name,
+        brand=brand,
+        item_unit=unit,
+        price=price,
+        regular_price=regular,
+        image_url=None,
+        in_stock=in_stock,
+    )
+
+
+def item(name, manufacturer=None, quantity=1.0, unit="יח'", price=10.0):
+    return OrderItem(name=name, manufacturer=manufacturer, quantity=quantity, unit=unit, price=price)
+
+
+NUTELLA = item('נוטלה ממרח אגוזי לוז עם קקאו - 750 גרם כשל"פ', "נוטלה Nutella")
+
+
+def test_normalize_drops_quotes_and_noise():
+    assert normalize('חלב טרי קרטון 3% מהדרין כשל"פ') == ["חלב", "טרי", "קרטון", "3%", "מהדרין"]
+
+
+def test_a_shorter_catalogue_name_still_matches():
+    _found, value, status = best_match(NUTELLA, [product("ממרח נוטלה 750 גרם", "נוטלה")])
+    assert status == MATCHED, value
+
+
+def test_the_right_size_wins_over_the_wrong_one():
+    small = product("ממרח נוטלה 350 גרם", "נוטלה", sku="small")
+    large = product("ממרח נוטלה 750 ג'", "נוטלה", sku="large")
+    found, _, _ = best_match(NUTELLA, [small, large])
+    assert found.sku == "large"
+    assert score(NUTELLA, small) < score(NUTELLA, large) / 1.5
+
+
+def test_the_manufacturer_counts():
+    milk = item('חלב טרי בקרטון 1% כשל"פ', "תנובה")
+    tnuva = product("חלב טרי 1% בקרטון", "תנובה", sku="t")
+    other = product("חלב טרי 1% בקרטון", "טרה", sku="o")
+    assert best_match(milk, [other, tnuva])[0].sku == "t"
+
+
+def test_something_unrelated_is_no_match():
+    assert best_match(NUTELLA, [product("נייר טואלט 32 גלילים", "סנו")])[2] == NO_MATCH
+    assert best_match(NUTELLA, [])[2] == NO_MATCH
+
+
+def test_in_stock_breaks_a_tie():
+    a = product("מלפפון", sku="gone", in_stock=False)
+    b = product("מלפפון", sku="here")
+    assert best_match(item("מלפפון"), [a, b])[0].sku == "here"
+
+
+def test_queries_go_from_specific_to_broad():
+    assert search_queries(NUTELLA) == [
+        "נוטלה ממרח אגוזי לוז עם קקאו - 750 גרם",
+        "נוטלה ממרח אגוזי",
+    ]
+    assert search_queries(item("מלפפון")) == ["מלפפון"]
+
+
+def test_item_key_ignores_spacing_and_quotes():
+    assert item_key('חלב  טרי 3% כשל"פ') == item_key("חלב טרי 3%")

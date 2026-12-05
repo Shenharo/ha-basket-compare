@@ -1,0 +1,129 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mailbox for Hatzi Hinam confirmations",
+        "description": "Hatzi Hinam emails the whole basket every time an order is placed or edited. Home Assistant reads those emails (read-only; nothing is marked as read) to know the current order. For Gmail, use an app password: Google Account → Security → 2-Step Verification → App passwords.",
+        "data": {
+          "username": "Email address",
+          "password": "App password",
+          "imap_server": "IMAP server",
+          "imap_port": "IMAP port",
+          "folder": "Folder"
+        },
+        "data_description": {
+          "password": "For Gmail, a 16-character app password, not your Google password.",
+          "folder": "Where the confirmations land. INBOX for Gmail unless a filter moves them."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Mailbox password",
+        "description": "The mailbox {username} no longer accepts the password. Enter a new app password.",
+        "data": {
+          "password": "App password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The mailbox refused the email address or password. For Gmail, use an app password.",
+      "cannot_connect": "Could not reach the IMAP server, or the folder does not exist."
+    },
+    "abort": {
+      "already_configured": "This mailbox is already set up.",
+      "reauth_successful": "The new password works."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Basket Compare options",
+        "data": {
+          "scan_interval": "Check the mailbox every",
+          "split_threshold": "Recommend splitting from",
+          "folder": "Folder",
+          "sender": "Sender"
+        },
+        "data_description": {
+          "split_threshold": "Splitting is recommended only when moving the cheaper lines to Yochananof saves at least this much: a second shop has a cost of its own.",
+          "sender": "The address Hatzi Hinam's confirmations come from."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "order_total": {
+        "name": "Order total"
+      },
+      "split_saving": {
+        "name": "Saving by splitting"
+      }
+    },
+    "todo": {
+      "order": {
+        "name": "Order"
+      }
+    }
+  },
+  "selector": {
+    "which": {
+      "options": {
+        "cheaper": "Cheaper at Yochananof",
+        "deals": "On sale at Yochananof",
+        "all": "Everything matched"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Read the mailbox and look every Yochananof price up again now.",
+      "fields": {
+        "entry_id": {
+          "name": "Basket Compare entry",
+          "description": "Only needed when more than one mailbox is set up."
+        }
+      }
+    },
+    "set_match": {
+      "name": "Set match",
+      "description": "Tell the comparison which Yochananof product an item is, or to leave the item out. Give neither SKU nor ignore to go back to the automatic match.",
+      "fields": {
+        "item": {
+          "name": "Item",
+          "description": "The item's name as it appears in the order."
+        },
+        "sku": {
+          "name": "Yochananof SKU",
+          "description": "The barcode of the Yochananof product to compare with."
+        },
+        "ignore": {
+          "name": "Leave out",
+          "description": "Do not compare this item at all."
+        },
+        "entry_id": {
+          "name": "Basket Compare entry",
+          "description": "Only needed when more than one mailbox is set up."
+        }
+      }
+    },
+    "send_to_yochananof": {
+      "name": "Send to Yochananof list",
+      "description": "Add items from the order to the Yochananof smart-cart shopping list. Needs the Yochananof integration. Sending twice adds the quantities twice.",
+      "fields": {
+        "which": {
+          "name": "Which items",
+          "description": "Which lines of the order to send."
+        },
+        "yochananof_entry_id": {
+          "name": "Yochananof account",
+          "description": "Only needed when more than one Yochananof account is set up."
+        },
+        "entry_id": {
+          "name": "Basket Compare entry",
+          "description": "Only needed when more than one mailbox is set up."
+        }
+      }
+    }
+  }
+}

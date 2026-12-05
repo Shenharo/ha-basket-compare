@@ -1,0 +1,127 @@
+# Basket Compare for Home Assistant
+
+Your current **Hatzi Hinam** (חצי חינם) online order, read from its confirmation email, shown line
+by line next to **Yochananof**'s price for the same product, with Yochananof's deals marked and a
+plain answer to "is it worth splitting the basket?". The lines that are cheaper at Yochananof can be
+sent to the Yochananof smart-cart list with one button.
+
+![The comparison card: the order's lines, Hatzi Hinam's price and Yochananof's price for each, the difference, the totals at both shops and the split recommendation. The Yochananof prices in this picture are made up for the demo.](docs/images/card.png)
+
+*The card, drawn from a real order. The Yochananof prices in the picture are invented.*
+
+## בקצרה
+
+- מושך את ההזמנה הנוכחית מחצי חינם **מתוך מייל האישור**. בכל הזמנה ובכל עריכה נשלח מייל עם כל הסל, כך שלא צריך להתחבר לחצי חינם וגם לא להדביק טוקן כל 48 שעות.
+- משווה כל שורה למחיר באתר של יוחננוף, מסמן מבצעים ביוחננוף, ואומר אם כדאי לפצל את הקנייה ובכמה זה חוסך.
+- כפתור ששולח את המוצרים הזולים יותר ביוחננוף לרשימת הקניות של העגלה החכמה (דרך אינטגרציית [yochananof_ha](https://github.com/saarglobin/yochananof_ha)).
+
+## Why the email
+
+Hatzi Hinam's own API sits behind a CAPTCHA login whose token lasts 48 hours, so anything that
+logged in for you would need you to sign in again every two days. The confirmation email needs no
+login: Hatzi Hinam sends one for every new order (`אישור הזמנה`) and for every edit of it
+(`אישור עריכת הזמנה`), and each carries the whole basket as it now stands, with the price of every
+line after Hatzi Hinam's deal and before it. A moved delivery slot (`אישור שינוי מועד אספקה`)
+updates the delivery date of the order.
+
+The mailbox is opened **read-only**: nothing is marked as read, moved or deleted.
+
+## What you get
+
+| Entity | What it is |
+|---|---|
+| `sensor.basket_compare_order_total` | The total the latest email asks for, handling fee included. Attributes: order number, delivery date and window, whether it is still to come, handling fee, Hatzi Hinam's own saving. |
+| `sensor.basket_compare_saving_by_splitting` | How much moving the lines that are cheaper at Yochananof would save. Attributes: every line with both prices (`items`), the totals at both shops for the lines that could be compared, counts, and `split_recommended`. |
+| `todo.basket_compare_order` | The order as a read-only list; each line's description says what it costs at each shop and where it is cheaper. |
+
+The delivery address and phone numbers in the email are not copied into Home Assistant.
+
+### Sensor attributes (`sensor.basket_compare_saving_by_splitting`)
+
+| Attribute | Meaning |
+|---|---|
+| `items` | One entry per line: `name`, `manufacturer`, `quantity`, `unit`, `price` (the line at Hatzi Hinam, after its deal), `regular_price`, `yochananof` (the matched product: `sku`, `name`, `price`, `regular_price`, `on_sale`, `image_url`), `yochananof_price` (the same quantity at Yochananof), `difference`, `cheaper` (`hazi_hinam`, `yochananof` or `same`), `match` (`matched`, `uncertain`, `manual`, `ignored`, `none`, `error`), `comparable`, `reason`. Not stored in history. |
+| `hazi_hinam_compared_total`, `yochananof_compared_total` | The lines that could be compared, at each shop. |
+| `split_saving`, `split_threshold`, `split_recommended` | The saving, the threshold set in the options, and whether the saving reaches it. |
+| `items_count`, `compared_count`, `uncertain_count`, `unmatched_count` | How much of the basket was compared. |
+| `cheaper_at_yochananof_count`, `cheaper_at_hazi_hinam_count`, `yochananof_deals_count` | Counts for the card's filters. |
+| `order_number`, `delivery_date`, `delivery_window`, `upcoming`, `order_total`, `handling_fee` | From the email. |
+| `prices_checked`, `yochananof_error` | When Yochananof was last asked, and what went wrong if it did not answer at all. |
+
+## Services
+
+| Service | What it does |
+|---|---|
+| `basket_compare.refresh` | Reads the mailbox and looks every Yochananof price up again now. |
+| `basket_compare.set_match` | `item` (the name as in the order) plus `sku` pins a line to that Yochananof product; `ignore: true` leaves it out of the comparison; neither goes back to the automatic match. Kept across restarts. |
+| `basket_compare.send_to_yochananof` | Adds lines to the Yochananof smart-cart list through `yochananof.add_item`. `which`: `cheaper` (default), `deals`, or `all`. Needs the Yochananof integration set up. Sending twice adds the quantities twice. Returns what was sent. |
+
+## The card
+
+The card registers itself; add it from the dashboard editor as **Basket Compare**, or:
+
+```yaml
+type: custom:basket-compare-card
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `entity` | found automatically | The `saving_by_splitting` sensor, if you have more than one mailbox set up. |
+| `title` | `חצי חינם מול יוחננוף` | The heading. |
+| `show_unmatched` | `true` | Whether lines with no Yochananof product are listed. |
+
+Filters: everything, cheaper at Yochananof, on sale at Yochananof, and "to check" (doubtful or
+missing matches). The send button is disabled until the Yochananof integration is installed.
+
+## Installation
+
+1. HACS → ⋮ → Custom repositories → add this repository as an *Integration*, then install
+   **Basket Compare** and restart Home Assistant.
+2. For Gmail, create an **app password**: Google Account → Security → 2-Step Verification → App
+   passwords. (Your normal Google password will not work over IMAP.)
+3. Settings → Devices & services → Add integration → **Basket Compare**, and enter the email address and
+   the app password. The IMAP server defaults to `imap.gmail.com`; change it for other providers.
+4. Optional, for the send button: install [yochananof_ha](https://github.com/saarglobin/yochananof_ha)
+   and sign in to Yochananof there.
+
+### Options
+
+| Option | Default | |
+|---|---|---|
+| Check the mailbox every | 30 min | Prices are looked up again only when the order changes or every 6 hours. |
+| Recommend splitting from | ₪30 | A second shop has a cost of its own (another delivery fee, another trip), so the card recommends splitting only above this saving. |
+| Folder | `INBOX` | Change it if a filter moves the confirmations elsewhere. |
+| Sender | `online@hazi-hinam.co.il` | |
+
+## How the comparison works, and where it is approximate
+
+- **Matching is by name.** The email has no barcodes, only the product's name and manufacturer as
+  Hatzi Hinam writes them. Each line is searched in Yochananof's catalogue and the best candidate is
+  graded: *matched*, *uncertain* (shown in orange on the card, under "to check") or *not found*.
+  Sizes must agree, so a 350 g jar is never taken for the 750 g one. Anything wrong can be fixed
+  with `basket_compare.set_match`.
+- **Hatzi Hinam's price already includes its deals**, including "2 for ₪20". Yochananof's price is
+  the per-unit price (sale price when on sale) and does **not** include multi-buy deals, so an
+  item can be cheaper at Yochananof in a way the card does not see.
+- **Lines counted differently are not compared.** Hatzi Hinam sells cucumbers by the unit,
+  Yochananof by the kilogram; dividing one by the other would invent a saving.
+- **Yochananof's API rejects some networks.** It is the same public catalogue search that
+  yochananof_ha uses, and works from a home connection; it refuses cloud servers. If it does not
+  answer, the card says so and still shows the order.
+
+## Development
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install pytest-homeassistant-custom-component ruff
+.venv/bin/ruff check . --exclude .venv
+.venv/bin/pytest
+```
+
+The parser is tested against a real confirmation email with the personal details replaced
+(`tests/fixtures/order_confirmation.html`).
+
+The integration's domain is `basket_compare`; its entities start `sensor.basket_compare_` and
+`todo.basket_compare_`.
+
+Built with [yochananof_ha](https://github.com/saarglobin/yochananof_ha) as the reference for
+Yochananof's API and the shape of the integration. Not affiliated with Hatzi Hinam or Yochananof.

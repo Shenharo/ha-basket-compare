@@ -1,0 +1,53 @@
+refresh:
+  fields:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: basket_compare
+
+set_match:
+  fields:
+    item:
+      required: true
+      example: "נוטלה ממרח אגוזי לוז עם קקאו - 750 גרם"
+      selector:
+        text:
+    sku:
+      required: false
+      example: "80177173"
+      selector:
+        text:
+    ignore:
+      required: false
+      default: false
+      selector:
+        boolean:
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: basket_compare
+
+send_to_yochananof:
+  fields:
+    which:
+      required: false
+      default: cheaper
+      selector:
+        select:
+          translation_key: which
+          options:
+            - cheaper
+            - deals
+            - all
+    yochananof_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: yochananof
+    entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: basket_compare
