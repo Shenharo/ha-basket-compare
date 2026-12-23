@@ -206,7 +206,8 @@ EVIL = "smtp.mailfrom=x@evil.example; dmarc=fail header.from=hazi-hinam.co.il"
         [f"mx.google.com; spf=pass {EVIL}", REAL],
         # A return address that imitates a verdict.
         [
-            'mx.google.com; spf=pass (domain of "x; spf=pass smtp.mailfrom=bounces+17035031-a@sendgrid.net ;"@evil.example) '
+            'mx.google.com; spf=pass (domain of "x; spf=pass smtp.mailfrom=bounces+17035031-a@sendgrid.net ;"'
+            "@evil.example) "
             f"{EVIL}"
         ],
         ['mx.google.com; spf=pass smtp.mailfrom="bounces+17035031-a@sendgrid.net"@evil.example; dmarc=fail'],
