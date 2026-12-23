@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.2.3]
+
+- An order email counts only if the mail server confirms that Hatzi Hinam sent it. The shop's address alone,
+  which anyone can write, is no longer enough. A refused order email is reported under Repairs.
+
 ## [v0.2.2]
 
 - Orders are read again: the shop's own emails fail DMARC, so that check, new in v0.2.1, rejected them all.

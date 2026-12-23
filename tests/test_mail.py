@@ -24,9 +24,18 @@ MOVED_HTML = """<table>
 SETTINGS = MailSettings("imap.example", 993, "me@example.com", "pw", "INBOX", "online@hazi-hinam.co.il")
 
 
-def message(subject, date, html, msg_id, sender="online@hazi-hinam.co.il", auth=None):
+# What Gmail writes on the shop's real emails, with a made-up recipient.
+REAL = (
+    "mx.google.com; dkim=pass header.i=@sendgrid.net header.s=smtpapi header.b=abc; "
+    "spf=pass (google.com: domain of bounces+17035031-13f5-me=example.com@sendgrid.net designates 192.0.2.1 "
+    'as permitted sender) smtp.mailfrom="bounces+17035031-13f5-me=example.com@sendgrid.net"; '
+    "dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=hazi-hinam.co.il"
+)
+
+
+def message(subject, date, html, msg_id, sender="online@hazi-hinam.co.il", auth=(REAL,)):
     msg = EmailMessage()
-    for result in auth or []:
+    for result in auth:
         msg["Authentication-Results"] = result
     msg["From"] = sender
     msg["Subject"] = subject
@@ -180,10 +189,50 @@ def test_a_display_name_around_the_real_address_is_fine():
     assert order.email_message_id == "<a@x>"
 
 
-def test_the_shops_own_mail_counts_even_though_it_fails_dmarc():
-    failed = "mx.example; dkim=none; spf=pass; dmarc=fail (p=NONE) header.from=hazi-hinam.co.il"
-    order, _ = run({1: message(*ORDER, auth=[failed])})
+EVIL = "smtp.mailfrom=x@evil.example; dmarc=fail header.from=hazi-hinam.co.il"
+
+
+@pytest.mark.parametrize(
+    "auth",
+    [
+        # The shop's address, sent from somewhere else.
+        [f"mx.google.com; spf=pass {EVIL}"],
+        [f"mx.google.com; spf=softfail {EVIL}"],
+        # Another SendGrid customer.
+        [REAL.replace("17035031", "99999999")],
+        # The right return address, but not from SendGrid's servers.
+        [REAL.replace("spf=pass", "spf=softfail")],
+        # A forged verdict below the server's own.
+        [f"mx.google.com; spf=pass {EVIL}", REAL],
+        # A return address that imitates a verdict.
+        [
+            'mx.google.com; spf=pass (domain of "x; spf=pass smtp.mailfrom=bounces+17035031-a@sendgrid.net ;"@evil.example) '
+            f"{EVIL}"
+        ],
+        ['mx.google.com; spf=pass smtp.mailfrom="bounces+17035031-a@sendgrid.net"@evil.example; dmarc=fail'],
+        ["mx.google.com; spf=pass smtp.mailfrom=bounces+17035031-a@sendgrid.net.evil.example; dmarc=fail"],
+    ],
+)
+def test_a_forged_order_is_refused_and_reported(auth):
+    order, _ = run({1: message(*ORDER), 2: message(*FAKE, auth=auth)})
     assert order.email_message_id == "<a@x>"
+    assert order.newer_unverified is True
+
+
+def test_only_unverified_orders_is_an_error_and_not_an_empty_basket():
+    with pytest.raises(mail.UnverifiedOrderError):
+        run({1: message(*ORDER, auth=[f"mx.google.com; spf=pass {EVIL}"])})
+
+
+def test_an_older_refused_email_is_not_reported_again():
+    order, _ = run({1: message(*FAKE, auth=[f"mx.google.com; spf=pass {EVIL}"]), 2: message(*ORDER)})
+    assert order.newer_unverified is False
+
+
+def test_dmarc_pass_or_no_verdict_is_accepted():
+    for auth in (["mx.google.com; spf=pass smtp.mailfrom=a@hazi-hinam.co.il; dmarc=pass"], []):
+        order, _ = run({1: message(*ORDER, auth=auth)})
+        assert order.email_message_id == "<a@x>"
 
 
 def test_mail_that_only_mentions_the_shop_does_not_crowd_out_the_order():

@@ -33,8 +33,22 @@ _TIMEOUT = 30
 _ORDER_SUBJECT_RE = re.compile(r"אישור\s+(הזמנה|עריכת\s+הזמנה|שינוי\s+מועד)")
 
 
+# Hatzi Hinam sends its order emails through SendGrid, whose own domain signs them, so they
+# fail DMARC. What does identify the shop is its SendGrid account: SendGrid writes the
+# account's number into the return address, and the receiving server confirms with SPF
+# that SendGrid sent it. Another SendGrid customer gets another number.
+_SHOP_DOMAIN = "hazi-hinam.co.il"
+_SHOP_SENDER_RE = re.compile(
+    r'smtp\.mailfrom="?bounces\+17035031-[^@"\\\s;]+@sendgrid\.net"?(?=[\s;]|$)', re.IGNORECASE
+)
+
+
 class MailError(Exception):
     """The mailbox could not be read."""
+
+
+class UnverifiedOrderError(MailError):
+    """There are order emails, but none that the receiving server confirms the shop sent."""
 
 
 class MailAuthError(MailError):
@@ -58,6 +72,7 @@ class _Header:
     received: datetime | None
     message_id: str | None
     from_shop: bool
+    verified: bool
 
 
 def _connect(settings: MailSettings) -> imaplib.IMAP4_SSL:
@@ -110,8 +125,8 @@ def is_from(msg: EmailMessage, sender: str) -> bool:
     """Whether the email really is from this address (or this domain, if that is what is set).
 
     Compares the address itself, not the text around it, so a display name that quotes the
-    shop's address does not pass. DMARC is not used: the shop's own order emails fail it,
-    so it cannot tell a real one from a forged one.
+    shop's address does not pass. Anyone can write the address itself, though: see
+    is_verified for whether the shop really sent it.
     """
     addresses = [address.lower() for _, address in getaddresses([str(h) for h in msg.get_all("From", [])]) if address]
     if len(addresses) != 1:
@@ -123,11 +138,36 @@ def is_from(msg: EmailMessage, sender: str) -> bool:
     return domain == wanted.lstrip("@") or domain.endswith("." + wanted.lstrip("@"))
 
 
+def is_verified(msg: EmailMessage, sender: str) -> bool:
+    """Whether the receiving server confirms that the shop sent this email.
+
+    Only for Hatzi Hinam's own address. Another configured sender, or a server that records
+    no verdict, gives nothing to check against, and the address has to do.
+    """
+    if not sender.strip().lower().endswith(_SHOP_DOMAIN):
+        return True
+    results = msg.get_all("Authentication-Results", [])
+    if not results:
+        return True
+    # The receiving server puts its own verdict on top; any below it came with the message.
+    verdict = str(results[0])
+    # The sender chooses part of what is quoted in it. A second copy of a field means that
+    # part imitates a verdict, so nothing in it can be trusted.
+    if any(
+        len(re.findall(field, verdict, re.IGNORECASE)) > 1
+        for field in (r"\bspf\s*=", r"smtp\.mailfrom", r"\bdmarc\s*=")
+    ):
+        return False
+    if re.search(r"\bdmarc=pass\b", verdict, re.IGNORECASE):
+        return True
+    return bool(re.search(r"\bspf=pass\b", verdict, re.IGNORECASE) and _SHOP_SENDER_RE.search(verdict))
+
+
 def _headers(conn: imaplib.IMAP4_SSL, uids: list[bytes], sender: str) -> list[_Header]:
     status, data = conn.uid(
         "FETCH",
         b",".join(uids).decode(),
-        "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])",
+        "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID AUTHENTICATION-RESULTS)])",
     )
     if status != "OK":
         raise MailError(f"Fetch failed: {data!r}")
@@ -153,6 +193,7 @@ def _headers(conn: imaplib.IMAP4_SSL, uids: list[bytes], sender: str) -> list[_H
                 received=received,
                 message_id=str(msg["Message-ID"]) if msg["Message-ID"] else None,
                 from_shop=is_from(msg, sender),
+                verified=is_verified(msg, sender),
             )
         )
     return headers
@@ -189,7 +230,11 @@ def fetch_latest_order(settings: MailSettings) -> Order | None:
             return None
         from_shop = [h for h in _headers(conn, uids, settings.sender) if h.from_shop]
         from_shop.sort(key=lambda h: int(h.uid))
-        headers = [h for h in from_shop[-_LOOKBACK:] if _ORDER_SUBJECT_RE.search(h.subject)]
+        verified = [h for h in from_shop if h.verified]
+        headers = [h for h in verified[-_LOOKBACK:] if _ORDER_SUBJECT_RE.search(h.subject)]
+        refused = [int(h.uid) for h in from_shop if not h.verified and _ORDER_SUBJECT_RE.search(h.subject)]
+        if refused and not headers:
+            raise UnverifiedOrderError("Order emails were found, but none could be verified as sent by the shop")
         headers.sort(key=lambda h: (h.received or datetime.min.replace(tzinfo=UTC), int(h.uid)), reverse=True)
 
         newer_delivery: Order | None = None
@@ -205,6 +250,7 @@ def fetch_latest_order(settings: MailSettings) -> Order | None:
             order.email_subject = header.subject
             order.email_received = header.received
             order.email_message_id = header.message_id
+            order.newer_unverified = any(uid > int(header.uid) for uid in refused)
             if newer_delivery is not None and (
                 not newer_delivery.order_number
                 or not order.order_number

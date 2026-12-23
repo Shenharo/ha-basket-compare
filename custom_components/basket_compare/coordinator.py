@@ -12,6 +12,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -39,7 +40,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .hazi_hinam import HaziHinamError, HaziHinamFiles
-from .mail import MailAuthError, MailError, MailSettings, fetch_latest_order
+from .mail import MailAuthError, MailError, MailSettings, UnverifiedOrderError, fetch_latest_order
 from .matcher import MATCHED, UNCERTAIN, best_match, item_key, search_queries
 from .order_parser import Order, OrderItem
 from .yochananof import Product, YochananofCatalog, YochananofError
@@ -128,13 +129,29 @@ class BasketCoordinator(DataUpdateCoordinator[BasketData]):
             sender=option(entry, CONF_SENDER, DEFAULT_SENDER),
         )
 
+    def _report_unverified(self, refused: bool) -> None:
+        """Say so when an order email was refused: a forgery, or the shop changed how it sends."""
+        if refused:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                "unverified_order",
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="unverified_order",
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, "unverified_order")
+
     async def _async_update_data(self) -> BasketData:
         try:
             order = await self.hass.async_add_executor_job(fetch_latest_order, self._mail_settings())
         except MailAuthError as err:
             raise ConfigEntryAuthFailed(f"The mailbox refused the login: {err}") from err
         except MailError as err:
+            self._report_unverified(isinstance(err, UnverifiedOrderError))
             raise UpdateFailed(f"Could not read the mailbox: {err}") from err
+        self._report_unverified(order is not None and order.newer_unverified)
 
         if order is None:
             return BasketData(order=None, comparison=None, prices_checked=None)

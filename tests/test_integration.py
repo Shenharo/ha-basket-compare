@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.basket_compare.const import DOMAIN
 from custom_components.basket_compare.hazi_hinam import HaziHinamError, HaziHinamFiles
-from custom_components.basket_compare.mail import MailAuthError
+from custom_components.basket_compare.mail import MailAuthError, UnverifiedOrderError
 from custom_components.basket_compare.order_parser import parse_order_html
 from custom_components.basket_compare.yochananof import Product
 
@@ -205,6 +205,25 @@ async def test_a_refused_password_asks_for_a_new_one(hass: HomeAssistant):
     assert entry.state is config_entries.ConfigEntryState.SETUP_ERROR
     flows = hass.config_entries.flow.async_progress()
     assert any(f["context"]["source"] == "reauth" for f in flows)
+
+
+async def test_a_refused_order_email_is_reported_under_repairs(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Basket Compare",
+        unique_id="me@example.com",
+        data={CONF_USERNAME: "me@example.com", CONF_PASSWORD: "x"},
+    )
+    entry.add_to_hass(hass)
+    fetch = "custom_components.basket_compare.coordinator.fetch_latest_order"
+    with patch(fetch, side_effect=UnverifiedOrderError("no")):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "unverified_order")
+    with patch(fetch, return_value=None):
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, "unverified_order") is None
 
 
 async def test_a_barcode_from_hatzi_hinam_matches_exactly(hass: HomeAssistant, mock_sources):

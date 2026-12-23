@@ -125,5 +125,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "unverified_order": {
+      "title": "An order email could not be verified",
+      "description": "Basket Compare ignored an email that carries Hatzi Hinam's address, because the mail server does not confirm that the shop sent it. It may be a forgery. If your latest real order is missing, the shop has probably changed how it sends email, and the integration needs an update."
+    }
   }
 }

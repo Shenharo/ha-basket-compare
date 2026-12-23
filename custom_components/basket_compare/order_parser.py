@@ -106,6 +106,8 @@ class Order:
     email_subject: str | None = None
     email_received: datetime | None = None
     email_message_id: str | None = None
+    # A later order email was refused because the shop could not be confirmed as its sender.
+    newer_unverified: bool = False
 
     @property
     def items_total(self) -> float:
