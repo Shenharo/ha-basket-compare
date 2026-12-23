@@ -180,10 +180,9 @@ def test_a_display_name_around_the_real_address_is_fine():
     assert order.email_message_id == "<a@x>"
 
 
-def test_a_failed_dmarc_verdict_is_ignored_and_only_the_top_one_counts():
-    failed = "mx.example; dkim=none; spf=fail; dmarc=fail (p=NONE) header.from=hazi-hinam.co.il"
-    passed = "mx.example; dkim=pass; dmarc=pass header.from=hazi-hinam.co.il"
-    order, _ = run({1: message(*ORDER, auth=[passed]), 2: message(*FAKE, auth=[failed, passed])})
+def test_the_shops_own_mail_counts_even_though_it_fails_dmarc():
+    failed = "mx.example; dkim=none; spf=pass; dmarc=fail (p=NONE) header.from=hazi-hinam.co.il"
+    order, _ = run({1: message(*ORDER, auth=[failed])})
     assert order.email_message_id == "<a@x>"
 
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.2.2]
+
+- Orders are read again: the shop's own emails fail DMARC, so that check, new in v0.2.1, rejected them all.
+  The sender's address must still be exactly the shop's.
+
 ## [v0.2.1]
 
 Security fixes:
