@@ -30,6 +30,11 @@ _LABEL_HANDLING_FEE = "דמי טיפול"
 _LABEL_TOTAL = 'סה"כ לתשלום'
 _LABEL_SAVINGS = "החיסכון שלך"
 
+# Far above any real basket. An email is outside input: without limits, one with thousands
+# of lines means thousands of searches, and an absurd number breaks the arithmetic.
+MAX_ITEMS = 500
+_MAX_NUMBER = 1_000_000
+
 _NUMBER_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
@@ -40,7 +45,8 @@ def parse_number(text: str | None) -> float | None:
     match = _NUMBER_RE.search(text)
     if not match:
         return None
-    return float(match.group(0).replace(",", ""))
+    number = float(match.group(0).replace(",", ""))
+    return number if number <= _MAX_NUMBER else None
 
 
 def is_weighed(unit: str | None) -> bool:
@@ -219,7 +225,8 @@ def parse_order_html(html: str) -> Order:
         if columns is not None and len(columns) == 5 and len(row) > max(columns.values()):
             item = _item_from_row(row, columns)
             if item is not None:
-                order.items.append(item)
+                if len(order.items) < MAX_ITEMS:
+                    order.items.append(item)
                 continue
 
         _read_labelled_value(order, texts)

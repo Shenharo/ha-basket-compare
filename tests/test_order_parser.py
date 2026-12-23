@@ -3,7 +3,7 @@
 from datetime import date
 from pathlib import Path
 
-from custom_components.basket_compare.order_parser import is_weighed, parse_number, parse_order_html
+from custom_components.basket_compare.order_parser import MAX_ITEMS, is_weighed, parse_number, parse_order_html
 
 FIXTURE = Path(__file__).parent / "fixtures" / "order_confirmation.html"
 
@@ -82,3 +82,10 @@ def test_helpers():
     assert is_weighed('ק"ג')
     assert is_weighed("ק״ג")
     assert not is_weighed("יח'")
+
+
+def test_absurd_input_is_bounded():
+    assert parse_number("9" * 400) is None
+    row = "<tr><td>חומוס</td><td>צבר</td><td>1</td><td>יח'</td><td>5</td></tr>"
+    head = "<tr><th>פריט</th><th>יצרן</th><th>כמות</th><th>מידה</th><th>מחיר</th></tr>"
+    assert len(parse_order_html(f"<table>{head}{row * (MAX_ITEMS + 50)}</table>").items) == MAX_ITEMS

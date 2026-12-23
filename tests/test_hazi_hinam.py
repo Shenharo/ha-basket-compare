@@ -1,7 +1,11 @@
 """Hatzi Hinam's published files: finding the newest, reading barcodes and deals."""
 
 from datetime import datetime
+import gzip
 
+import pytest
+
+from custom_components.basket_compare import hazi_hinam
 from custom_components.basket_compare.hazi_hinam import latest_file, parse_prices, parse_promotions
 
 BLOB = "https://hazihinamprod01.blob.core.windows.net/regulatories/"
@@ -80,3 +84,10 @@ def test_a_deal_for_everyone_beats_a_club_deal():
         + "</Promotions></Root>"
     ).encode()
     assert parse_promotions(data, NOW)["1"].description == "everyone"
+
+
+def test_a_file_that_unpacks_far_too_large_is_refused(monkeypatch):
+    monkeypatch.setattr(hazi_hinam, "_MAX_UNPACKED", 1000)
+    with pytest.raises(hazi_hinam.HaziHinamError):
+        hazi_hinam._gunzip(gzip.compress(b"\0" * 1001))
+    assert hazi_hinam._gunzip(gzip.compress(b"ok")) == b"ok"

@@ -12,15 +12,23 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from email import message_from_bytes, policy
 from email.message import EmailMessage
-from email.utils import parsedate_to_datetime
+from email.utils import getaddresses, parsedate_to_datetime
 import imaplib
+import logging
 import re
+import ssl
 
 from .order_parser import Order, parse_order_html
+
+_LOGGER = logging.getLogger(__name__)
 
 # How many of the shop's newest emails to look through. Each order and each edit sends
 # one; a delivery-time change sends one with no basket in it.
 _LOOKBACK = 10
+# How many to read the headers of first. The server's FROM search is a substring match, so
+# it also returns mail that only mentions the shop's address; that must not crowd out the
+# real ones before the sender is checked.
+_HEADER_LOOKBACK = 50
 _TIMEOUT = 30
 
 # An order (אישור הזמנה), an edit of one (אישור עריכת הזמנה), or a new delivery slot
@@ -52,11 +60,16 @@ class _Header:
     subject: str
     received: datetime | None
     message_id: str | None
+    from_shop: bool
 
 
 def _connect(settings: MailSettings) -> imaplib.IMAP4_SSL:
     try:
-        conn = imaplib.IMAP4_SSL(settings.server, settings.port, timeout=_TIMEOUT)
+        # Without a context imaplib accepts any certificate, and the password would go to
+        # whoever answers. This one checks the certificate and the host name.
+        conn = imaplib.IMAP4_SSL(
+            settings.server, settings.port, ssl_context=ssl.create_default_context(), timeout=_TIMEOUT
+        )
     except (OSError, imaplib.IMAP4.error) as err:
         raise MailError(f"Cannot reach {settings.server}: {err}") from err
     try:
@@ -96,11 +109,37 @@ def _sender_uids(conn: imaplib.IMAP4_SSL, sender: str) -> list[bytes]:
     return data[0].split() if data and data[0] else []
 
 
-def _headers(conn: imaplib.IMAP4_SSL, uids: list[bytes]) -> list[_Header]:
+def is_from(msg: EmailMessage, sender: str) -> bool:
+    """Whether the email really is from this address (or this domain, if that is what is set).
+
+    Compares the address itself, not the text around it, so a display name that quotes the
+    shop's address does not pass. When the mailbox provider says the sender's domain did
+    not vouch for the message (DMARC), it is refused too.
+    """
+    addresses = [address.lower() for _, address in getaddresses([str(h) for h in msg.get_all("From", [])]) if address]
+    if len(addresses) != 1:
+        return False
+    wanted = sender.strip().lower()
+    if "@" in wanted.lstrip("@"):
+        matches = addresses[0] == wanted
+    else:
+        domain = addresses[0].rpartition("@")[2]
+        matches = domain == wanted.lstrip("@") or domain.endswith("." + wanted.lstrip("@"))
+    if not matches:
+        return False
+    # The receiving server puts its own verdict on top; any below it came with the message.
+    results = msg.get_all("Authentication-Results", [])
+    if results and re.search(r"\bdmarc\s*=\s*fail\b", str(results[0]), re.IGNORECASE):
+        _LOGGER.warning("Ignoring an email that claims to be from %s but failed DMARC", wanted)
+        return False
+    return True
+
+
+def _headers(conn: imaplib.IMAP4_SSL, uids: list[bytes], sender: str) -> list[_Header]:
     status, data = conn.uid(
         "FETCH",
         b",".join(uids).decode(),
-        "(UID BODY.PEEK[HEADER.FIELDS (SUBJECT DATE MESSAGE-ID)])",
+        "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID AUTHENTICATION-RESULTS)])",
     )
     if status != "OK":
         raise MailError(f"Fetch failed: {data!r}")
@@ -125,6 +164,7 @@ def _headers(conn: imaplib.IMAP4_SSL, uids: list[bytes]) -> list[_Header]:
                 subject=str(msg["Subject"] or ""),
                 received=received,
                 message_id=str(msg["Message-ID"]) if msg["Message-ID"] else None,
+                from_shop=is_from(msg, sender),
             )
         )
     return headers
@@ -156,10 +196,12 @@ def fetch_latest_order(settings: MailSettings) -> Order | None:
     """
     conn = _connect(settings)
     try:
-        uids = _sender_uids(conn, settings.sender)[-_LOOKBACK:]
+        uids = _sender_uids(conn, settings.sender)[-_HEADER_LOOKBACK:]
         if not uids:
             return None
-        headers = [h for h in _headers(conn, uids) if _ORDER_SUBJECT_RE.search(h.subject)]
+        from_shop = [h for h in _headers(conn, uids, settings.sender) if h.from_shop]
+        from_shop.sort(key=lambda h: int(h.uid))
+        headers = [h for h in from_shop[-_LOOKBACK:] if _ORDER_SUBJECT_RE.search(h.subject)]
         headers.sort(key=lambda h: (h.received or datetime.min.replace(tzinfo=UTC), int(h.uid)), reverse=True)
 
         newer_delivery: Order | None = None

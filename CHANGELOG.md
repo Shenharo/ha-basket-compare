@@ -1,5 +1,16 @@
 # Changelog
 
+## [v0.2.1]
+
+Security fixes:
+
+- The connection to the mailbox now checks the mail server's certificate. Before, anyone able to sit
+  between Home Assistant and the server could have read the app password.
+- An order is only read from an email whose sender address is exactly the shop's. A sender *name* that
+  quotes the address no longer passes, and neither does an email that failed DMARC.
+- Limits on the size of an order and of the shop's price files, so a hostile or broken one cannot stall
+  or crash the update.
+
 ## [v0.2.0]
 
 - Each line now gets its barcode from Hatzi Hinam's published price files (the ones the price
