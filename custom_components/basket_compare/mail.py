@@ -14,13 +14,10 @@ from email import message_from_bytes, policy
 from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
 import imaplib
-import logging
 import re
 import ssl
 
 from .order_parser import Order, parse_order_html
-
-_LOGGER = logging.getLogger(__name__)
 
 # How many of the shop's newest emails to look through. Each order and each edit sends
 # one; a delivery-time change sends one with no basket in it.
@@ -113,33 +110,24 @@ def is_from(msg: EmailMessage, sender: str) -> bool:
     """Whether the email really is from this address (or this domain, if that is what is set).
 
     Compares the address itself, not the text around it, so a display name that quotes the
-    shop's address does not pass. When the mailbox provider says the sender's domain did
-    not vouch for the message (DMARC), it is refused too.
+    shop's address does not pass. DMARC is not used: the shop's own order emails fail it,
+    so it cannot tell a real one from a forged one.
     """
     addresses = [address.lower() for _, address in getaddresses([str(h) for h in msg.get_all("From", [])]) if address]
     if len(addresses) != 1:
         return False
     wanted = sender.strip().lower()
     if "@" in wanted.lstrip("@"):
-        matches = addresses[0] == wanted
-    else:
-        domain = addresses[0].rpartition("@")[2]
-        matches = domain == wanted.lstrip("@") or domain.endswith("." + wanted.lstrip("@"))
-    if not matches:
-        return False
-    # The receiving server puts its own verdict on top; any below it came with the message.
-    results = msg.get_all("Authentication-Results", [])
-    if results and re.search(r"\bdmarc\s*=\s*fail\b", str(results[0]), re.IGNORECASE):
-        _LOGGER.warning("Ignoring an email that claims to be from %s but failed DMARC", wanted)
-        return False
-    return True
+        return addresses[0] == wanted
+    domain = addresses[0].rpartition("@")[2]
+    return domain == wanted.lstrip("@") or domain.endswith("." + wanted.lstrip("@"))
 
 
 def _headers(conn: imaplib.IMAP4_SSL, uids: list[bytes], sender: str) -> list[_Header]:
     status, data = conn.uid(
         "FETCH",
         b",".join(uids).decode(),
-        "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID AUTHENTICATION-RESULTS)])",
+        "(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])",
     )
     if status != "OK":
         raise MailError(f"Fetch failed: {data!r}")
