@@ -2,6 +2,7 @@
 
 from email.message import EmailMessage
 from pathlib import Path
+import ssl
 from unittest.mock import patch
 
 import pytest
@@ -23,9 +24,11 @@ MOVED_HTML = """<table>
 SETTINGS = MailSettings("imap.example", 993, "me@example.com", "pw", "INBOX", "online@hazi-hinam.co.il")
 
 
-def message(subject, date, html, msg_id):
+def message(subject, date, html, msg_id, sender="online@hazi-hinam.co.il", auth=None):
     msg = EmailMessage()
-    msg["From"] = "online@hazi-hinam.co.il"
+    for result in auth or []:
+        msg["Authentication-Results"] = result
+    msg["From"] = sender
     msg["Subject"] = subject
     msg["Date"] = date
     msg["Message-ID"] = msg_id
@@ -43,7 +46,8 @@ class FakeImap:
         self.commands = []
         self.readonly = None
 
-    def __call__(self, host, port, timeout=None):
+    def __call__(self, host, port, ssl_context=None, timeout=None):
+        self.ssl_context = ssl_context
         return self
 
     def login(self, user, password):
@@ -145,3 +149,53 @@ def test_subjects_recognised():
     ):
         assert mail._ORDER_SUBJECT_RE.search(subject)
     assert not mail._ORDER_SUBJECT_RE.search("מבצעי השבוע")
+
+
+ORDER = ("אישור הזמנה - חצי חינם אונליין 8509581", "Mon, 16 Mar 2026 17:01:50 +0000", ORDER_HTML, "<a@x>")
+FAKE = ("אישור עריכת הזמנה – חצי חינם אונליין", "Tue, 17 Mar 2026 09:00:00 +0000", EDIT_HTML, "<fake@x>")
+
+
+def test_the_mail_servers_certificate_is_checked():
+    _, fake = run({})
+    assert fake.ssl_context.verify_mode is ssl.CERT_REQUIRED
+    assert fake.ssl_context.check_hostname is True
+
+
+@pytest.mark.parametrize(
+    "sender",
+    [
+        '"online@hazi-hinam.co.il" <someone@evil.example>',
+        "online@hazi-hinam.co.il.evil.example",
+        "xonline@hazi-hinam.co.il",
+        "online@hazi-hinam.co.il, someone@evil.example",
+    ],
+)
+def test_an_email_that_only_mentions_the_shop_is_ignored(sender):
+    order, _ = run({1: message(*ORDER), 2: message(*FAKE, sender=sender)})
+    assert order.email_message_id == "<a@x>"
+
+
+def test_a_display_name_around_the_real_address_is_fine():
+    order, _ = run({1: message(*ORDER, sender="חצי חינם <Online@Hazi-Hinam.co.il>")})
+    assert order.email_message_id == "<a@x>"
+
+
+def test_a_failed_dmarc_verdict_is_ignored_and_only_the_top_one_counts():
+    failed = "mx.example; dkim=none; spf=fail; dmarc=fail (p=NONE) header.from=hazi-hinam.co.il"
+    passed = "mx.example; dkim=pass; dmarc=pass header.from=hazi-hinam.co.il"
+    order, _ = run({1: message(*ORDER, auth=[passed]), 2: message(*FAKE, auth=[failed, passed])})
+    assert order.email_message_id == "<a@x>"
+
+
+def test_mail_that_only_mentions_the_shop_does_not_crowd_out_the_order():
+    messages = {1: message(*ORDER)}
+    messages |= {n: message(*FAKE, sender='"online@hazi-hinam.co.il" <x@evil.example>') for n in range(2, 32)}
+    order, _ = run(messages)
+    assert order.email_message_id == "<a@x>"
+
+
+def test_a_domain_can_be_the_sender_setting():
+    msg = EmailMessage()
+    msg["From"] = "orders@mail.hazi-hinam.co.il"
+    assert mail.is_from(msg, "hazi-hinam.co.il")
+    assert not mail.is_from(msg, "inam.co.il")

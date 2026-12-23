@@ -37,6 +37,10 @@ _FILE_RE = re.compile(
 _KIND_FILTER = {"PriceFull": "1", "PromoFull": "2"}
 
 
+# The price file is about ten megabytes unpacked.
+_MAX_UNPACKED = 200 * 1024 * 1024
+
+
 class HaziHinamError(Exception):
     """The files could not be listed, fetched or read."""
 
@@ -132,6 +136,15 @@ def parse_promotions(data: bytes, now: datetime) -> dict[str, Deal]:
     return deals
 
 
+def _gunzip(data: bytes) -> bytes:
+    """Unpack a file, refusing one that would unpack to far more than these ever are."""
+    with gzip.GzipFile(fileobj=io.BytesIO(data)) as packed:
+        unpacked = packed.read(_MAX_UNPACKED + 1)
+    if len(unpacked) > _MAX_UNPACKED:
+        raise HaziHinamError("Hatzi Hinam's file is far larger than expected")
+    return unpacked
+
+
 class HaziHinamFiles:
     """The online store's latest price and promotion files, read into lookups."""
 
@@ -174,8 +187,8 @@ class HaziHinamFiles:
     def load(self, files: dict[str, str], price_gz: bytes, promo_gz: bytes | None, now: datetime) -> None:
         """Read downloaded files into the lookups. Blocking: run it in an executor."""
         try:
-            barcodes = parse_prices(gzip.decompress(price_gz))
-            deals = parse_promotions(gzip.decompress(promo_gz), now) if promo_gz else {}
+            barcodes = parse_prices(_gunzip(price_gz))
+            deals = parse_promotions(_gunzip(promo_gz), now) if promo_gz else {}
         except (OSError, EOFError, ElementTree.ParseError) as err:
             raise HaziHinamError(f"Could not read Hatzi Hinam's files: {err}") from err
         self.barcodes, self.deals, self._files, self.loaded_at = barcodes, deals, files, now
